@@ -1,5 +1,5 @@
 const Phaser = window.Phaser;
-import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js';
+import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js?v=1.0.1';
 
 // --- VISUAL RENDERING ENTITIES ---
 class Particle {
@@ -218,13 +218,17 @@ export default class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.bgGraphics = this.add.graphics();
+    this.bgGraphics.setScrollFactor(0);
+    this.bgGraphics.setDepth(-10);
     this.graphics = this.add.graphics();
     
     // Position player cell
     const width = this.scale.width;
     const height = this.scale.height;
     const isMobile = width <= 768;
-    const px = isMobile ? width * 0.16 : 180;
+    // Spawn at IntroScene's end position to slide smoothly into homeX
+    const px = isMobile ? width * 0.32 : 365;
     
     this.player = {
       x: px,
@@ -499,9 +503,9 @@ export default class GameScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
 
-    // 1. Pitch black base
-    this.graphics.fillStyle(0x000000, 1.0);
-    this.graphics.fillRect(0, 0, width, height);
+    // 1. Transparent base to let full-screen nebula show through
+    this.bgGraphics.fillStyle(0x000000, 0.0);
+    this.bgGraphics.fillRect(0, 0, width, height);
 
     // 2. Volumetric Space Nebulae (glowing interstellar gas clouds)
     // Cloud 1: Deep Indigo Nebula
@@ -511,8 +515,8 @@ export default class GameScene extends Phaser.Scene {
     for (let j = 0; j < 5; j++) {
       const radius = neb1R * (1.0 - j * 0.15);
       const alpha = 0.035 * (1.0 - j * 0.18);
-      this.graphics.fillStyle(0x0a1128, alpha); // Dark Indigo
-      this.graphics.fillCircle(neb1X, neb1Y, radius);
+      this.bgGraphics.fillStyle(0x0a1128, alpha); // Dark Indigo
+      this.bgGraphics.fillCircle(neb1X, neb1Y, radius);
     }
 
     // Cloud 2: Deep Violet/Magenta Nebula
@@ -522,8 +526,8 @@ export default class GameScene extends Phaser.Scene {
     for (let j = 0; j < 5; j++) {
       const radius = neb2R * (1.0 - j * 0.15);
       const alpha = 0.025 * (1.0 - j * 0.18);
-      this.graphics.fillStyle(0x1a0826, alpha); // Violet
-      this.graphics.fillCircle(neb2X, neb2Y, radius);
+      this.bgGraphics.fillStyle(0x1a0826, alpha); // Violet
+      this.bgGraphics.fillCircle(neb2X, neb2Y, radius);
     }
 
     // Cloud 3: Deep Cyan/Teal Nebula
@@ -533,21 +537,20 @@ export default class GameScene extends Phaser.Scene {
     for (let j = 0; j < 4; j++) {
       const radius = neb3R * (1.0 - j * 0.18);
       const alpha = 0.02 * (1.0 - j * 0.22);
-      this.graphics.fillStyle(0x03242c, alpha); // Cyan/Teal
-      this.graphics.fillCircle(neb3X, neb3Y, radius);
+      this.bgGraphics.fillStyle(0x03242c, alpha); // Cyan/Teal
+      this.bgGraphics.fillCircle(neb3X, neb3Y, radius);
     }
 
     // 3. Draw 3D Space Stars (distant, sharp, twinkling)
     if (this.spaceStars) {
       this.spaceStars.forEach(s => {
         const twinkle = 0.4 + 0.6 * Math.sin(time * s.twinkleSpeed + s.seed);
-        this.graphics.fillStyle(s.color, twinkle * (0.4 + (1 / s.z) * 0.6));
-        this.graphics.fillCircle(s.x, s.y, s.size);
+        this.bgGraphics.fillStyle(s.color, twinkle * (0.4 + (1 / s.z) * 0.6));
+        this.bgGraphics.fillCircle(s.x, s.y, s.size);
       });
     }
 
-    // 4. Draw organic cell-wall membrane blobs in the corners
-    this.drawOrganicMembraneBlobs(time);
+    // (Organic cell-wall membrane blobs removed to keep the gameplay background clean and distraction-free)
   }
 
   drawOrganicMembraneBlobs(time) {
@@ -741,6 +744,7 @@ export default class GameScene extends Phaser.Scene {
 
   update(time, delta) {
     this.graphics.clear();
+    this.bgGraphics.clear();
     this.draw3DBackground(time);
     
     // Update fork selection timer and check auto-choice / poll inputs
@@ -856,6 +860,12 @@ export default class GameScene extends Phaser.Scene {
     this.player.x += this.player.vx * dt;
     this.player.y += this.player.vy * dt;
     
+    // Smoothly align player to targetY during transition
+    if (STATE.isTransitioning && this.player.targetY !== undefined) {
+      this.player.y += (this.player.targetY - this.player.y) * 0.12 * dt;
+      this.player.vy = 0;
+    }
+    
     // Always restore player back towards home X position to keep them mostly static horizontally
     const homeX = isMobile ? width * 0.16 : 180;
     this.player.x += (homeX - this.player.x) * 0.003 * dt;
@@ -903,14 +913,6 @@ export default class GameScene extends Phaser.Scene {
                           (Math.round(this.player.glowColorRGB.g) << 8) + 
                           Math.round(this.player.glowColorRGB.b);
                           
-    // Subtle ambient color shift of vignette
-    if (Math.random() < 0.15) {
-      const vR = Math.round(this.player.glowColorRGB.r * 0.15);
-      const vG = Math.round(this.player.glowColorRGB.g * 0.15);
-      const vB = Math.round(this.player.glowColorRGB.b * 0.15);
-      document.documentElement.style.setProperty('--vignette-color', `${vR}, ${vG}, ${vB}`);
-    }
-
     // 2c. Secondary organelle tracking
     if (STATE.repro > 50) {
       this.player.reproOrganelleAlpha = Math.min(1.0, (this.player.reproOrganelleAlpha || 0) + 0.05 * (delta / 16.6));
@@ -976,7 +978,27 @@ export default class GameScene extends Phaser.Scene {
 
     // Grazing and Obstacle collision check during continuous physics path simulation
     if (STATE.isPlaying && STATE.paths) {
+      // Find closest path index to player's current Y position
+      let closestPathIdx = 1; // Default to middle path
+      if (STATE.paths.length >= 3) {
+        let minDist = Infinity;
+        STATE.paths.forEach((p, idx) => {
+          const d = Math.abs(this.player.y - p.endY);
+          if (d < minDist) {
+            minDist = d;
+            closestPathIdx = idx;
+          }
+        });
+      }
+
       STATE.paths.forEach(p => {
+        // Isolate collision check: only check for the active path to prevent large cell size overlap hits
+        if (STATE.isTransitioning) {
+          if (p.index !== STATE.chosenPathIndex) return;
+        } else {
+          if (p.index !== closestPathIdx) return;
+        }
+
         p.particles.forEach(nut => {
           if (nut.consumed) return;
           
@@ -1414,6 +1436,12 @@ export default class GameScene extends Phaser.Scene {
     
     // Multi-layered concentric shades of white/grey inside cell membrane
     drawMembrane(this.player.x, this.player.y, 1.00, 0x050508, 0.95);
+
+    // 3D spherical shadow (dark crescent on bottom-right of the cell to simulate depth)
+    this.graphics.fillStyle(0x020308, 0.60);
+    this.graphics.beginPath();
+    this.graphics.fillCircle(this.player.x + baseRad * 0.12, this.player.y + baseRad * 0.12, baseRad * 0.95);
+    
     drawMembrane(this.player.x, this.player.y, 0.92, 0xffffff, 0.08);
     drawMembrane(this.player.x, this.player.y, 0.65, 0xffffff, 0.22);
     drawMembrane(this.player.x, this.player.y, 0.20, 0xffffff, 0.65);
@@ -1422,13 +1450,21 @@ export default class GameScene extends Phaser.Scene {
     // Sharp cell outline
     strokeMembrane(this.player.x, this.player.y, 2.5 * sizeScale, glowHex, 0.98);
     
-    // 7. Draw Specular Shine
+    // 7. Draw Specular Shine (Primary upper-left highlight)
     this.graphics.beginPath();
     this.graphics.fillStyle(0xffffff, 0.48);
     this.graphics.fillCircle(
-      this.player.x - baseRad * 0.3,
-      this.player.y - baseRad * 0.3,
-      baseRad * 0.16
+      this.player.x - baseRad * 0.35,
+      this.player.y - baseRad * 0.35,
+      baseRad * 0.18
+    );
+    // Secondary softer inner reflection (glowHex tint for organic color depth)
+    this.graphics.beginPath();
+    this.graphics.fillStyle(glowHex, 0.18);
+    this.graphics.fillCircle(
+      this.player.x + baseRad * 0.25,
+      this.player.y + baseRad * 0.25,
+      baseRad * 0.32
     );
 
     // 8. Draw Organelles

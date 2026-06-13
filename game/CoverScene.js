@@ -126,6 +126,20 @@ export default class CoverScene extends Phaser.Scene {
     
     this.graphics = this.add.graphics();
     
+    // Spawn space stars
+    this.spaceStars = [];
+    for (let i = 0; i < 150; i++) {
+      this.spaceStars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        z: 0.2 + Math.random() * 2.8,
+        size: 0.8 + Math.random() * 2.4,
+        alpha: 0.15 + Math.random() * 0.7,
+        hue: 200 + Math.random() * 60,
+        speed: 0.08 + Math.random() * 0.25
+      });
+    }
+
     // Spawn slow currents
     this.currents = [];
     for (let i = 0; i < 40; i++) {
@@ -146,12 +160,38 @@ export default class CoverScene extends Phaser.Scene {
     const height = this.scale.height;
     const pointer = this.input.activePointer;
 
-    // Fill background with black first — matches gameplay
-    this.graphics.fillStyle(0x000000, 1.0);
+    // Fill background with transparent color to let the full-screen space background show through
+    this.graphics.fillStyle(0x000000, 0.0);
     this.graphics.fillRect(0, 0, width, height);
 
-    // Draw large organic cell-wall membrane blobs (left and right sides)
-    this.drawOrganicMembraneBlobs(time);
+    const isMobile = width <= 768;
+    const txBase = isMobile ? width * 0.22 : 250;
+    const tyBase = height / 2;
+    const radius = isMobile ? 45 : 78;
+
+    // Soul / Frozen core coordinates with medium depth z = 1.0
+    const tx = txBase + (pointer ? (pointer.x - width / 2) * 0.08 : 0);
+    const ty = tyBase + (pointer ? (pointer.y - height / 2) * 0.08 : 0);
+
+    // Update and draw 3D space stars
+    this.spaceStars.forEach(star => {
+      star.x -= star.speed / star.z * delta * 0.25;
+      const scale = 1.0 / star.z;
+      if (star.x < -20) {
+        star.x = width + 20;
+        star.y = Math.random() * height;
+      }
+      const pOffsetX = (tx - width / 2) * 0.02 * scale;
+      const pOffsetY = (ty - height / 2) * 0.02 * scale;
+      const drawX = star.x + pOffsetX;
+      const drawY = star.y + pOffsetY;
+      const finalSize = star.size * scale;
+      const color = Phaser.Display.Color.HSLToColor(star.hue / 360, 0.8, 0.7).color;
+      this.graphics.fillStyle(color, star.alpha * scale);
+      this.graphics.fillCircle(drawX, drawY, finalSize);
+    });
+    
+    // (Organic cell-wall membrane blobs removed to keep background distraction-free)
     
     // Update background macro-structures
     this.macroStructures.forEach(m => m.update(width, height, delta));
@@ -160,15 +200,6 @@ export default class CoverScene extends Phaser.Scene {
     this.currents.forEach(c => {
       c.update(width, height, 0.05, delta);
     });
-    
-    const isMobile = width <= 768;
-    const txBase = isMobile ? width * 0.16 : 180;
-    const tyBase = height / 2;
-    const radius = isMobile ? 45 : 78;
-
-    // Soul / Frozen core coordinates with medium depth z = 1.0
-    const tx = txBase + (pointer ? (pointer.x - width / 2) * 0.08 : 0);
-    const ty = tyBase + (pointer ? (pointer.y - height / 2) * 0.08 : 0);
     
     // 1. Draw static background frost vignette (Deepest layer)
     drawGlowCircle(
@@ -251,7 +282,8 @@ export default class CoverScene extends Phaser.Scene {
   }
 
   drawDormantPlayer(tx, ty, scale, opacity, time) {
-    const baseRad = 78 * scale;
+    const isMobile = this.scale.width <= 768;
+    const baseRad = (isMobile ? 45 : 78) * scale;
     
     // Draw tail flagella wiggling very slowly (dormant)
     const tailCount = 4;
@@ -326,6 +358,19 @@ export default class CoverScene extends Phaser.Scene {
     
     strokeMembrane(2.5 * scale, 0x00f0ff, 0.95);
     
+    // Outer ambient glowing aura (extra 3D glow)
+    drawGlowCircle(
+      this.graphics, tx, ty, baseRad * 1.35,
+      { r: 0, g: 225, b: 255, a: 0.18 * opacity },
+      { r: 0, g: 45, b: 120, a: 0.0 },
+      10
+    );
+
+    // 3D spherical shadow (dark crescent on bottom-right to simulate depth)
+    this.graphics.fillStyle(0x020812, 0.65 * opacity);
+    this.graphics.beginPath();
+    this.graphics.fillCircle(tx + baseRad * 0.12, ty + baseRad * 0.12, baseRad * 0.95);
+
     // Encasing frozen ice glow halo (representing the frozen sphere)
     drawGlowCircle(
       this.graphics, tx, ty, baseRad,
@@ -336,8 +381,11 @@ export default class CoverScene extends Phaser.Scene {
     
     // Specular Shine
     this.graphics.beginPath();
-    this.graphics.fillStyle(0xffffff, 0.35 * opacity);
-    this.graphics.fillCircle(tx - baseRad * 0.3, ty - baseRad * 0.3, baseRad * 0.16);
+    this.graphics.fillStyle(0xffffff, 0.45 * opacity);
+    this.graphics.fillCircle(tx - baseRad * 0.35, ty - baseRad * 0.35, baseRad * 0.18);
+    // Secondary softer inner reflection
+    this.graphics.fillStyle(0x00f0ff, 0.25 * opacity);
+    this.graphics.fillCircle(tx + baseRad * 0.25, ty + baseRad * 0.25, baseRad * 0.32);
     
     // Dormant player cell rendering ends here (nucleus and rotating loops removed)
   }

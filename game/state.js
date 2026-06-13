@@ -1,4 +1,4 @@
-import { audio } from './audio.js';
+import { audio } from './audio.js?v=1.0.1';
 
 // Priority 6: Personal Bests tracking
 const PERSONAL_BESTS = {
@@ -372,13 +372,6 @@ export const STATE_CONTROLLER = {
     let dh = changes.health * CONFIG.healthWeight;
     let dr = changes.repro * CONFIG.reproWeight;
     
-    // If choice is resolved automatically due to timeout/no user input, prevent any metric increases
-    if (isAuto) {
-      if (ds > 0) ds = 0;
-      if (dh > 0) dh = 0;
-      if (dr > 0) dr = 0;
-    }
-    
     STATE.survival = Math.max(0, Math.min(100, STATE.survival + ds));
     STATE.health = Math.max(5, Math.min(100, STATE.health + dh));
     STATE.repro = Math.max(0, Math.min(100, STATE.repro + dr));
@@ -436,7 +429,7 @@ export const STATE_CONTROLLER = {
     const isThriving = STATE.currentStreak >= 7;
     const vigScale = isCritical ? '45%' : '100%';
     const vigOpacity = isCritical ? '0.90' : (isThriving ? '0.04' : '0.15');
-    const vigColor = isCritical ? '35, 0, 0' : '0, 0, 0';
+    const vigColor = '0, 0, 0';
     
     document.documentElement.style.setProperty('--vignette-scale', vigScale);
     document.documentElement.style.setProperty('--vignette-opacity', vigOpacity);

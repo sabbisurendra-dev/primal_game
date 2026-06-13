@@ -1,6 +1,6 @@
 const Phaser = window.Phaser;
-import { STATE } from './state.js';
-import { audio } from './audio.js';
+import { STATE } from './state.js?v=1.0.1';
+import { audio } from './audio.js?v=1.0.1';
 
 class IntroMacroStructure {
   constructor(width, height) {
@@ -75,9 +75,23 @@ export default class IntroScene extends Phaser.Scene {
     const height = this.scale.height;
     
     const isMobile = width <= 768;
-    const tx = isMobile ? width * 0.16 : 180;
+    const tx = isMobile ? width * 0.32 : 365;
     const ty = height / 2;
     
+    // Spawn space stars
+    this.spaceStars = [];
+    for (let i = 0; i < 150; i++) {
+      this.spaceStars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        z: 0.2 + Math.random() * 2.8,
+        size: 0.8 + Math.random() * 2.4,
+        alpha: 0.15 + Math.random() * 0.7,
+        hue: 200 + Math.random() * 60,
+        speed: 0.08 + Math.random() * 0.25
+      });
+    }
+
     // Spawn background organic macro structures
     this.macroStructures = [];
     for (let i = 0; i < 3; i++) {
@@ -146,16 +160,36 @@ export default class IntroScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
     
-    // Fill background with black first — matches gameplay
-    this.graphics.fillStyle(0x000000, 1.0);
+    // Fill background with transparent color to let the full-screen space background show through
+    this.graphics.fillStyle(0x000000, 0.0);
     this.graphics.fillRect(0, 0, width, height);
+
+    const isMobile = width <= 768;
+    const tx = isMobile ? width * 0.32 : 365;
+    const ty = height / 2;
+
+    // Update and draw 3D space stars
+    if (this.spaceStars) {
+      this.spaceStars.forEach(star => {
+        star.x -= star.speed / star.z * delta * 0.25;
+        const scale = 1.0 / star.z;
+        if (star.x < -20) {
+          star.x = width + 20;
+          star.y = Math.random() * height;
+        }
+        const pOffsetX = (tx - width / 2) * 0.02 * scale;
+        const pOffsetY = (ty - height / 2) * 0.02 * scale;
+        const drawX = star.x + pOffsetX;
+        const drawY = star.y + pOffsetY;
+        const finalSize = star.size * scale;
+        const color = Phaser.Display.Color.HSLToColor(star.hue / 360, 0.8, 0.7).color;
+        this.graphics.fillStyle(color, star.alpha * scale * (1.0 - progress * 0.3));
+        this.graphics.fillCircle(drawX, drawY, finalSize);
+      });
+    }
 
     // Draw large organic cell-wall membrane blobs (left and right sides)
     this.drawOrganicMembraneBlobs(time);
-
-    const isMobile = width <= 768;
-    const tx = isMobile ? width * 0.16 : 180;
-    const ty = height / 2;
     
     // Update background macro-structures
     this.macroStructures.forEach(m => {
@@ -428,10 +462,28 @@ export default class IntroScene extends Phaser.Scene {
     drawMembrane(0.08, 0xffffff, 0.95);
     
     strokeMembrane(2.5 * scale, 0xffffff, 0.98);
+
+    // Outer ambient glowing aura (extra 3D glow)
+    for (let j = 0; j < 8; j++) {
+      const t = j / 7;
+      const r = baseRad * (1.0 + (1 - t) * 0.35);
+      const alpha = 0.15 * t * opacity;
+      this.graphics.fillStyle(0xffffff, alpha);
+      this.graphics.fillCircle(tx, ty, r);
+    }
+
+    // 3D spherical shadow (dark crescent on bottom-right to simulate depth)
+    this.graphics.fillStyle(0x020308, 0.60 * opacity);
+    this.graphics.beginPath();
+    this.graphics.fillCircle(tx + baseRad * 0.12, ty + baseRad * 0.12, baseRad * 0.95);
     
+    // Specular Shine
     this.graphics.beginPath();
     this.graphics.fillStyle(0xffffff, 0.48 * opacity);
-    this.graphics.fillCircle(tx - baseRad * 0.3, ty - baseRad * 0.3, baseRad * 0.16);
+    this.graphics.fillCircle(tx - baseRad * 0.35, ty - baseRad * 0.35, baseRad * 0.18);
+    // Secondary softer inner reflection (green tint for organic space aesthetic)
+    this.graphics.fillStyle(0x2ecc71, 0.18 * opacity);
+    this.graphics.fillCircle(tx + baseRad * 0.25, ty + baseRad * 0.25, baseRad * 0.32);
     
     // Intro cell rendering ends here (nucleus and rotating loops removed)
   }

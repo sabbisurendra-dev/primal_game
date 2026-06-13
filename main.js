@@ -1,11 +1,11 @@
 const Phaser = window.Phaser;
-import BootScene from './game/BootScene.js';
-import CoverScene from './game/CoverScene.js';
-import IntroScene from './game/IntroScene.js';
-import GameScene from './game/GameScene.js';
-import { STATE, STATE_CONTROLLER } from './game/state.js';
-import { audio } from './game/audio.js';
-import { setupDesignerTweaker, setupUrgentStartHook } from './game/tweaker.js';
+import BootScene from './game/BootScene.js?v=1.0.1';
+import CoverScene from './game/CoverScene.js?v=1.0.1';
+import IntroScene from './game/IntroScene.js?v=1.0.1';
+import GameScene from './game/GameScene.js?v=1.0.1';
+import { STATE, STATE_CONTROLLER } from './game/state.js?v=1.0.1';
+import { audio } from './game/audio.js?v=1.0.1';
+import { setupDesignerTweaker, setupUrgentStartHook } from './game/tweaker.js?v=1.0.1';
 
 // Expose modules globally for designer/dev-tools access
 window.audio = audio;
@@ -93,7 +93,15 @@ function bindInputEvents() {
       return;
     }
 
-    if (e.key === '/') {
+    if (STATE.isTransitioning) return;
+
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      STATE_CONTROLLER.choosePath(0);
+    } else if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Space') {
+      STATE_CONTROLLER.choosePath(1);
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      STATE_CONTROLLER.choosePath(2);
+    } else if (e.key === '/') {
       document.getElementById('dev-tweaks').classList.toggle('hidden');
     } else if (e.code === 'Escape') {
       document.getElementById('dev-tweaks').classList.add('hidden');
