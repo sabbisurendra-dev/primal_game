@@ -120,7 +120,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 0 32px;
-  background: linear-gradient(180deg, rgba(2, 7, 14, 0.72) 0%, rgba(2, 7, 14, 0.18) 72%, transparent 100%);
+  background: linear-gradient(180deg, rgba(2, 7, 14, 0.84) 0%, rgba(2, 7, 14, 0.34) 70%, transparent 100%);
   pointer-events: none;
 }
 
@@ -141,11 +141,11 @@ html, body {
 
 .chapter-val {
   font-family: var(--font-mono);
-  font-size: 0.70rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  letter-spacing: 0.22em;
-  color: rgba(255, 216, 130, 0.88);
-  text-shadow: 0 0 14px rgba(255, 190, 66, 0.25);
+  letter-spacing: 0.24em;
+  color: #ffe29e;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 190, 66, 0.32);
 }
 
 .progress-container {
@@ -164,27 +164,46 @@ html, body {
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Borderless Cinematic Subtitle Narrative */
+/* Frosted Top-Center Narrative Reading Card (10-1 o'clock zone) */
 .narrative-panel {
   position: absolute;
-  top: 66px;
+  top: 62px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(740px, 86%);
-  padding: 6px 16px;
+  width: min(660px, 84%);
+  padding: 12px 24px;
   text-align: center;
+  background: linear-gradient(180deg, rgba(3, 11, 20, 0.82), rgba(4, 15, 26, 0.68));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(140, 232, 220, 0.22);
+  border-top: 1px solid rgba(255, 212, 122, 0.38);
+  border-radius: 14px;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   pointer-events: none;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.narrative-panel.narrative-updating {
+  border-color: rgba(46, 242, 214, 0.52);
+  border-top-color: rgba(255, 216, 130, 0.72);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.58),
+    0 0 22px rgba(46, 242, 214, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .narrative-content {
   font-family: var(--font-ui);
-  font-size: 0.92rem;
-  font-weight: 400;
-  line-height: 1.5;
+  font-size: clamp(0.98rem, 1.3vw, 1.12rem);
+  font-weight: 500;
+  line-height: 1.58;
   letter-spacing: 0.015em;
-  color: rgba(235, 248, 246, 0.92);
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 0 26px rgba(2, 10, 18, 0.9);
-  transition: opacity 0.32s ease;
+  color: #f4fbfb;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.75);
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
 /* Bottom Left: Obsidian Telemetry Panel */
@@ -852,14 +871,15 @@ html, body {
     width: 64px;
   }
   .narrative-panel {
-    top: 52px;
-    width: 94%;
+    top: 54px;
+    width: 92%;
+    padding: 9px 14px;
   }
   .narrative-content {
-    font-size: 0.78rem;
+    font-size: 0.86rem;
   }
   .stats-panel {
-    top: 108px;
+    top: 124px;
     bottom: auto;
     left: 12px;
     right: 12px;

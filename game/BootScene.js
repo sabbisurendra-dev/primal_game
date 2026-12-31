@@ -1,5 +1,5 @@
 const Phaser = window.Phaser;
-import { createProceduralTextures } from './visuals.js?v=2.0.0';
+import { createProceduralTextures } from './visuals.js?v=2.0.1';
 
 export default class BootScene extends Phaser.Scene {
   constructor() {

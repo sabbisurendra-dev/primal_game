@@ -1,12 +1,12 @@
 const Phaser = window.Phaser;
-import { STATE } from './state.js?v=2.0.0';
-import { audio } from './audio.js?v=2.0.0';
+import { STATE } from './state.js?v=2.0.1';
+import { audio } from './audio.js?v=2.0.1';
 import {
   createParallaxBackdrop,
   renderLivingCell,
   easeInOutCubic,
   easeOutCubic
-} from './visuals.js?v=2.0.0';
+} from './visuals.js?v=2.0.1';
 
 /**
  * 3-Act 3.6s Micro-Cinematic Awakening:

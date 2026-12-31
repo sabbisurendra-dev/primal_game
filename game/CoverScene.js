@@ -1,5 +1,5 @@
 const Phaser = window.Phaser;
-import { createParallaxBackdrop } from './visuals.js?v=2.0.0';
+import { createParallaxBackdrop } from './visuals.js?v=2.0.1';
 
 export default class CoverScene extends Phaser.Scene {
   constructor() {

@@ -1,11 +1,11 @@
 const Phaser = window.Phaser;
-import BootScene from './game/BootScene.js?v=2.0.0';
-import CoverScene from './game/CoverScene.js?v=2.0.0';
-import IntroScene from './game/IntroScene.js?v=2.0.0';
-import GameScene from './game/GameScene.js?v=2.0.0';
-import { STATE, STATE_CONTROLLER } from './game/state.js?v=2.0.0';
-import { audio } from './game/audio.js?v=2.0.0';
-import { setupDesignerTweaker, setupUrgentStartHook } from './game/tweaker.js?v=2.0.0';
+import BootScene from './game/BootScene.js?v=2.0.1';
+import CoverScene from './game/CoverScene.js?v=2.0.1';
+import IntroScene from './game/IntroScene.js?v=2.0.1';
+import GameScene from './game/GameScene.js?v=2.0.1';
+import { STATE, STATE_CONTROLLER } from './game/state.js?v=2.0.1';
+import { audio } from './game/audio.js?v=2.0.1';
+import { setupDesignerTweaker, setupUrgentStartHook } from './game/tweaker.js?v=2.0.1';
 
 // Expose modules globally for designer/dev-tools access
 window.audio = audio;

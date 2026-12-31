@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.0.0">
+  <link rel="stylesheet" href="style.css?v=2.0.1">
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.1.0/dist/phaser.min.js"></script>
 </head>
 <body>
@@ -136,7 +136,7 @@
         <label>Friction Factor: <input type="range" id="tweak-survival" min="0" max="2" step="0.1" value="1.0"><span id="tweak-survival-lbl">1.0</span></label>
         <label>Propulsion Force: <input type="range" id="tweak-health" min="0" max="2" step="0.1" value="1.0"><span id="tweak-health-lbl">1.0</span></label>
         <label>Propulsion Cost: <input type="range" id="tweak-repro" min="0" max="2" step="0.1" value="1.0"><span id="tweak-repro-lbl">1.0</span></label>
-        <label>Flow Speed: <input type="range" id="tweak-speed" min="1" max="10" step="0.5" value="3.5"><span id="tweak-speed-lbl">3.5</span></label>
+        <label>Flow Speed: <input type="range" id="tweak-speed" min="0.5" max="5" step="0.25" value="1.35"><span id="tweak-speed-lbl">1.35</span></label>
         <button id="btn-close-tweaks">Close [ESC]</button>
       </div>
     </div>
@@ -221,6 +221,6 @@
     </div>
   </div>
 
-  <script type="module" src="main.js?v=2.0.0"></script>
+  <script type="module" src="main.js?v=2.0.1"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 const Phaser = window.Phaser;
-import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js?v=2.0.0';
-import { createParallaxBackdrop, renderLivingCell, tracePoints } from './visuals.js?v=2.0.0';
+import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js?v=2.0.1';
+import { createParallaxBackdrop, renderLivingCell, tracePoints } from './visuals.js?v=2.0.1';
 
 class MembranePoint {
   constructor(angle, baseRadius) {
@@ -432,7 +432,7 @@ export default class GameScene extends Phaser.Scene {
     this.player.targetRadius = baseRad;
     this.player.x = STATE.isPlaying ? (isMobile ? width * 0.16 : 190) : (isMobile ? width * 0.24 : width * 0.26);
 
-    const minY = isMobile ? 140 : 175;
+    const minY = isMobile ? 150 : 190;
     const maxY = height - 135;
     this.player.y = Math.max(minY, Math.min(maxY, this.player.y));
     this.player.targetY = Math.max(minY, Math.min(maxY, this.player.targetY));
@@ -460,9 +460,9 @@ export default class GameScene extends Phaser.Scene {
     }
 
     const isMobile = width <= 768;
-    const minY = isMobile ? 150 : 185;
+    const minY = isMobile ? 172 : 225;
     const maxY = height - (isMobile ? 150 : 145);
-    const gap = Math.min(195, (maxY - minY) * 0.36);
+    const gap = Math.min(185, (maxY - minY) * 0.35);
     const middleY = Math.max(minY + gap, Math.min(maxY - gap, startY));
     const endYPositions = [middleY - gap, middleY, middleY + gap];
 
@@ -584,13 +584,13 @@ export default class GameScene extends Phaser.Scene {
         this.streamGraphics.lineBetween(a.x, a.y, b.x, b.y);
       }
 
-      // Flowing traveling highlight pulse along each ribbon (directs eye forward)
-      const flowHead = 1.0 - ((time * (0.00028 + STATE.currentSpeed * 0.00009) + idx * 0.33) % 1.0);
+      // Flowing traveling highlight pulse along each ribbon (calm pace so reading stays effortless)
+      const flowHead = 1.0 - ((time * (0.00011 + STATE.currentSpeed * 0.000035) + idx * 0.33) % 1.0);
       const i0 = Math.max(0, Math.floor((flowHead - 0.12) * steps));
       const i1 = Math.min(steps, Math.ceil(flowHead * steps));
       if (i1 > i0) {
         tracePoints(this.streamGraphics, pts.slice(i0, i1 + 1), false);
-        this.streamGraphics.lineStyle(isHovered ? 3.4 : 2.1, 0xffffff, Math.min(0.72, 0.30 * alphaMult));
+        this.streamGraphics.lineStyle(isHovered ? 3.0 : 1.9, 0xffffff, Math.min(0.62, 0.22 * alphaMult));
         this.streamGraphics.strokePath();
       }
     });
@@ -608,7 +608,7 @@ export default class GameScene extends Phaser.Scene {
     // Update seamless Nano Banana parallax backdrop
     if (this.backdrop) {
       this.backdrop.update(time, delta, {
-        scrollSpeed: STATE.isPlaying ? STATE.currentSpeed * 0.72 : 0.26,
+        scrollSpeed: STATE.isPlaying ? STATE.currentSpeed * 0.48 : 0.26,
         pointerX: this.lastPointer.x,
         pointerY: this.lastPointer.y,
         width,
@@ -740,7 +740,7 @@ export default class GameScene extends Phaser.Scene {
       }
     }
 
-    const minY = isMobile ? 125 : 155;
+    const minY = isMobile ? 150 : 190;
     const maxY = height - (isMobile ? 120 : 115);
     this.player.y = Phaser.Math.Clamp(this.player.y, minY, maxY);
     this.player.x = Phaser.Math.Clamp(this.player.x, isMobile ? 60 : 95, width - 100);
@@ -879,7 +879,7 @@ export default class GameScene extends Phaser.Scene {
       }
 
       this.spores.forEach((spore) => {
-        spore.t -= 0.0011 * STATE.currentSpeed * dt;
+        spore.t -= 0.00050 * STATE.currentSpeed * dt;
         if (spore.t <= 0) spore.consumed = true;
         if (!spore.consumed && STATE.paths[spore.pathIndex]) {
           const pt = this.getBezierPoint(STATE.paths[spore.pathIndex], spore.t);
@@ -912,7 +912,7 @@ export default class GameScene extends Phaser.Scene {
     if (STATE.isPlaying && STATE.paths && STATE.paths.length > 0) {
       STATE.paths.forEach((p) => {
         p.particles.forEach((nut) => {
-          nut.t -= 0.00078 * STATE.currentSpeed * dt;
+          nut.t -= 0.00036 * STATE.currentSpeed * dt;
           if (nut.t < 0) {
             nut.t = 1.0;
             nut.consumed = false;
@@ -1104,7 +1104,7 @@ export default class GameScene extends Phaser.Scene {
 
       // Fork countdown outer hairline arc
       if (!STATE.isTransitioning) {
-        const timerPct = Math.max(0, STATE.forkTimer / 6.0);
+        const timerPct = Math.max(0, STATE.forkTimer / (CONFIG.forkDuration || 10.0));
         this.overlayGraphics.lineStyle(1.4, STATE.isThreatWarning ? 0xff3b5c : 0xe2f6f3, STATE.isThreatWarning ? 0.65 : 0.28);
         this.overlayGraphics.beginPath();
         this.overlayGraphics.arc(

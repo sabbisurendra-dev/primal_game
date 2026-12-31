@@ -1,4 +1,4 @@
-import { CONFIG, STATE } from './state.js?v=2.0.0';
+import { CONFIG, STATE } from './state.js?v=2.0.1';
 
 export function setupDesignerTweaker() {
   const tSurv = document.getElementById('tweak-survival');

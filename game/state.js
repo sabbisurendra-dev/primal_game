@@ -1,4 +1,4 @@
-import { audio } from './audio.js?v=2.0.0';
+import { audio } from './audio.js?v=2.0.1';
 
 // Priority 6: Personal Bests tracking
 const PERSONAL_BESTS = {
@@ -95,7 +95,8 @@ export const CONFIG = {
   survivalWeight: 1.0,
   healthWeight: 1.0,
   reproWeight: 1.0,
-  flowSpeed: 1.75, // Base scrolling speed
+  flowSpeed: 1.35, // Calm base scrolling speed for comfortable reading
+  forkDuration: 10.0, // Comfortable decision window (seconds)
   
   // Vector Physics parameters (Zero Hardcoding)
   frictionFactor: 0.94,
@@ -109,7 +110,7 @@ export const CONFIG = {
 
   // Base changes for choice outcomes (modified by weights)
   outcomes: {
-    best: { survival: 5, health: 15, repro: 15, speedMultiplier: 1.5 },
+    best: { survival: 5, health: 15, repro: 15, speedMultiplier: 1.22 },
     ok:   { survival: 0, health: 0,  repro: 5,  speedMultiplier: 1.0 },
     worst: { survival: -15, health: -15, repro: -10, speedMultiplier: 0.6 }
   },
@@ -191,7 +192,7 @@ export const STATE = {
   introStartTime: 0,
   hasTriggeredBoom: false,
   isTransitioning: false,
-  forkTimer: 3.0,
+  forkTimer: CONFIG.forkDuration,
   hoveredPathIndex: null,
   
   // Paths
@@ -297,7 +298,7 @@ export const STATE_CONTROLLER = {
   },
   
   resetForkTimer() {
-    STATE.forkTimer = 6.0; // doubled from 3.0 to match 50% speed
+    STATE.forkTimer = CONFIG.forkDuration;
   },
   
   triggerThreatLoop() {
@@ -344,7 +345,7 @@ export const STATE_CONTROLLER = {
   
   animateTransition(path, isAuto) {
     const outcomeSpeed = CONFIG.flowSpeed * CONFIG.outcomes[path.quality].speedMultiplier;
-    STATE.targetSpeed = outcomeSpeed * 2.2;
+    STATE.targetSpeed = outcomeSpeed * 1.55;
     STATE.transitionStart = Date.now();
     STATE.chosenPathIndex = path.index;
     
@@ -493,10 +494,16 @@ export const STATE_CONTROLLER = {
   
   setNarrative(text) {
     const el = document.getElementById('narrative-text');
+    const panel = el ? el.closest('.narrative-panel') : null;
+    if (!el) return;
     el.style.opacity = 0;
+    if (panel) panel.classList.add('narrative-updating');
     setTimeout(() => {
       el.textContent = text;
       el.style.opacity = 1;
+      setTimeout(() => {
+        if (panel) panel.classList.remove('narrative-updating');
+      }, 450);
     }, 200);
   },
   
