@@ -1,4 +1,4 @@
-import { audio } from './audio.js?v=1.0.1';
+import { audio } from './audio.js?v=2.0.0';
 
 // Priority 6: Personal Bests tracking
 const PERSONAL_BESTS = {
@@ -45,18 +45,26 @@ export function shakeCanvas() {
   requestAnimationFrame(animate);
 }
 
+const activeFloatingTexts = [];
 export function spawnFloatingTextHTML(text, x, y) {
   const container = document.getElementById('ui-layer');
   if (!container) return;
   const el = document.createElement('div');
   el.className = 'floating-text-juice';
   el.textContent = text;
+  // Stack concurrent floating badges vertically so they NEVER overlap
+  const stackOffset = activeFloatingTexts.length * 30;
   el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
+  el.style.top = `${Math.max(90, y - stackOffset)}px`;
   container.appendChild(el);
+  activeFloatingTexts.push(el);
   
-  setTimeout(() => el.classList.add('float-active'), 50);
-  setTimeout(() => el.remove(), 1250);
+  setTimeout(() => el.classList.add('float-active'), 40);
+  setTimeout(() => {
+    const idx = activeFloatingTexts.indexOf(el);
+    if (idx !== -1) activeFloatingTexts.splice(idx, 1);
+    el.remove();
+  }, 1350);
 }
 window.spawnFloatingTextHTML = spawnFloatingTextHTML;
 
@@ -74,11 +82,12 @@ export function triggerMilestoneFlash(text) {
 window.triggerMilestoneFlash = triggerMilestoneFlash;
 
 export function triggerScreenCompression() {
-  document.documentElement.style.setProperty('--vignette-scale', '35%');
-  document.documentElement.style.setProperty('--vignette-opacity', '0.90');
+  document.documentElement.style.setProperty('--vignette-scale', '68%');
+  document.documentElement.style.setProperty('--vignette-opacity', '0.52');
+  document.documentElement.style.setProperty('--vignette-color', '36, 4, 10');
   setTimeout(() => {
     STATE_CONTROLLER.checkDDAEffects();
-  }, 500);
+  }, 480);
 }
 
 // --- 1. DESIGNER CONFIGURATION / TWEAKS ---
@@ -270,7 +279,16 @@ export const STATE_CONTROLLER = {
       }
     }
     
-    document.getElementById('modal-start').classList.add('hidden');
+    const modalStart = document.getElementById('modal-start');
+    if (modalStart) {
+      modalStart.classList.add('fade-exit');
+      setTimeout(() => {
+        modalStart.classList.add('hidden');
+        modalStart.classList.remove('fade-exit');
+      }, 420);
+    }
+    const chEl = document.getElementById('current-chapter-name');
+    if (chEl) chEl.textContent = 'CHAPTER I · THE SPARK';
     document.getElementById('ui-layer').classList.remove('hidden');
     
     this.setNarrative(NARRATIVE.chapter1[0]);
@@ -427,9 +445,9 @@ export const STATE_CONTROLLER = {
   checkDDAEffects() {
     const isCritical = STATE.health <= 25;
     const isThriving = STATE.currentStreak >= 7;
-    const vigScale = isCritical ? '45%' : '100%';
-    const vigOpacity = isCritical ? '0.90' : (isThriving ? '0.04' : '0.15');
-    const vigColor = '0, 0, 0';
+    const vigScale = isCritical ? '72%' : '100%';
+    const vigOpacity = isCritical ? '0.46' : (isThriving ? '0.06' : '0.16');
+    const vigColor = isCritical ? '28, 4, 10' : '2, 6, 12';
     
     document.documentElement.style.setProperty('--vignette-scale', vigScale);
     document.documentElement.style.setProperty('--vignette-opacity', vigOpacity);
@@ -596,11 +614,11 @@ export const STATE_CONTROLLER = {
     
     if (STATE.chapter === 2) {
       STATE.maxChapterSteps = 12;
-      document.getElementById('current-chapter-name').textContent = "ADAPT AND DIVIDE";
+      document.getElementById('current-chapter-name').textContent = "CHAPTER II · ADAPT & DIVIDE";
       this.setNarrative(NARRATIVE.chapter2[0]);
     } else if (STATE.chapter === 3) {
       STATE.maxChapterSteps = 10;
-      document.getElementById('current-chapter-name').textContent = "THE ABYSSAL DEEP";
+      document.getElementById('current-chapter-name').textContent = "CHAPTER III · THE ABYSSAL DEEP";
       this.setNarrative(NARRATIVE.chapter3[0]);
     }
     

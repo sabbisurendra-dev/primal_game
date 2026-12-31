@@ -1,163 +1,6 @@
 const Phaser = window.Phaser;
-import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js?v=1.0.1';
-
-// --- VISUAL RENDERING ENTITIES ---
-class Particle {
-  constructor(x, y, color, size, vx, vy, life, gy = 0) {
-    this.x = x;
-    this.y = y;
-    this.color = color;
-    this.size = size;
-    this.vx = vx;
-    this.vy = vy;
-    this.gy = gy;
-    this.maxLife = life;
-    this.life = life;
-  }
-  
-  update(delta) {
-    const dt = delta / 16.6;
-    this.x += this.vx * dt;
-    this.vy += this.gy * dt;
-    this.y += this.vy * dt;
-    this.life -= dt;
-  }
-  
-  draw(graphics) {
-    const alpha = Math.max(0, this.life / this.maxLife);
-    let colorRGB = 0xf2f2f2;
-    if (typeof this.color === 'number') {
-      colorRGB = this.color;
-    } else if (this.color.includes('46, 204, 113')) {
-      colorRGB = 0x2ecc71;
-    } else if (this.color.includes('231, 76, 60')) {
-      colorRGB = 0xe74c3c;
-    }
-    graphics.fillStyle(colorRGB, alpha);
-    graphics.fillCircle(this.x, this.y, this.size);
-  }
-}
-
-class AbsorptionParticle {
-  constructor(startX, startY, endX, endY, color, duration = 800) {
-    this.startX = startX;
-    this.startY = startY;
-    this.endX = endX;
-    this.endY = endY;
-    this.cpX = startX + (endX - startX) * 0.5;
-    this.cpY = startY + (Math.random() - 0.5) * 200;
-    this.color = color;
-    this.duration = duration;
-    this.time = 0;
-    this.x = startX;
-    this.y = startY;
-  }
-  
-  update(delta) {
-    this.time += delta;
-    const t = Math.min(1.0, this.time / this.duration);
-    if (t < 0) return true;
-    const mt = 1 - t;
-    this.x = mt * mt * this.startX + 2 * mt * t * this.cpX + t * t * this.endX;
-    this.y = mt * mt * this.startY + 2 * mt * t * this.cpY + t * t * this.endY;
-    return t < 1.0;
-  }
-  
-  draw(graphics) {
-    if (this.time < 0) return;
-    graphics.fillStyle(this.color, 0.8 * (1.0 - (this.time / this.duration) * 0.3));
-    graphics.fillCircle(this.x, this.y, 1.5);
-  }
-}
-
-class BackgroundDust {
-  constructor(width, height) {
-    this.reset(width, height, true);
-  }
-  
-  reset(width, height, randomizeX = false) {
-    this.x = randomizeX ? Math.random() * width : width + 10;
-    this.y = Math.random() * height;
-    this.z = 0.4 + Math.random() * 2.6; // depth factor (lower is closer/foreground)
-    this.size = (0.5 + Math.random() * 2.5) / this.z;
-    this.speed = (0.3 + Math.random() * 0.9) / this.z;
-    this.opacity = (0.08 + Math.random() * 0.28) / this.z;
-    this.wiggleSpeed = (0.001 + Math.random() * 0.002) / this.z;
-    this.wiggleAmp = (1.0 + Math.random() * 4.0) / this.z;
-    this.seed = Math.random() * 100;
-  }
-  
-  update(width, height, speedMultiplier, delta) {
-    let currentSpeed = this.speed;
-    if (STATE.currentStreak >= 7) {
-      currentSpeed = this.speed * 2.2;
-    }
-    this.x -= currentSpeed * speedMultiplier * (delta / 16.6);
-    this.y += Math.sin(Date.now() * this.wiggleSpeed + this.seed) * this.wiggleAmp * 0.06 * (delta / 16.6);
-    
-    if (this.x < -20) {
-      this.reset(width, height);
-    }
-  }
-  
-  draw(graphics) {
-    let size = this.size;
-    let opacity = this.opacity;
-    if (STATE.currentStreak >= 7) {
-      size = this.size * 1.5;
-      opacity = Math.min(0.7, this.opacity * 1.4);
-    }
-    graphics.fillStyle(0xffffff, opacity);
-    graphics.fillCircle(this.x, this.y, size);
-    
-    // Simulate bokeh for close foreground particles
-    if (this.z < 0.8) {
-      graphics.fillStyle(0xffffff, opacity * 0.35);
-      graphics.fillCircle(this.x, this.y, size * 2.8);
-    } else if (size > 1.8) {
-      graphics.fillStyle(0xffffff, opacity * 0.25);
-      graphics.fillCircle(this.x, this.y, size * 2.5);
-    }
-  }
-}
-
-class GameMacroStructure {
-  constructor(width, height) {
-    this.reset(width, height, true);
-  }
-  
-  reset(width, height, randomizeX = false) {
-    this.x = randomizeX ? Math.random() * width : width + 300;
-    this.y = Math.random() * height;
-    this.radius = 200 + Math.random() * 250;
-    this.speed = 0.12 + Math.random() * 0.18;
-    this.z = 1.4 + Math.random() * 1.6; // background depth
-    this.seed = Math.random() * 100;
-    this.opacity = 0.015 + Math.random() * 0.035;
-  }
-  
-  update(speedMultiplier, delta) {
-    this.x -= this.speed * speedMultiplier * (delta / 16.6);
-    this.y += Math.sin(Date.now() * 0.0004 + this.seed) * 0.08 * (delta / 16.6);
-    
-    if (this.x + this.radius < -50) {
-      this.reset(this.scaleWidth || 1000, this.scaleHeight || 600);
-    }
-  }
-  
-  draw(graphics) {
-    const steps = 7;
-    for (let i = 0; i < steps; i++) {
-      const t = i / (steps - 1);
-      const r = this.radius * (1 - t * 0.5);
-      const alpha = this.opacity * t;
-      
-      // Muted dark organic misty green/teal shade
-      graphics.fillStyle(0x0a3c4a, alpha);
-      graphics.fillCircle(this.x, this.y, r);
-    }
-  }
-}
+import { STATE, CONFIG, STATE_CONTROLLER, triggerMilestoneFlash } from './state.js?v=2.0.0';
+import { createParallaxBackdrop, renderLivingCell, tracePoints } from './visuals.js?v=2.0.0';
 
 class MembranePoint {
   constructor(angle, baseRadius) {
@@ -167,107 +10,213 @@ class MembranePoint {
     this.velocity = 0;
     this.targetOffset = 0;
   }
-  
-  update(massScale, delta) {
-    const k = 0.08; // Spring constant
-    const damping = 0.88; // Damping
-    
-    const time = Date.now();
-    const primaryLobe = Math.sin(time * 0.001 + this.angle) * (14 * massScale);
-    const secondaryLobe = Math.cos(time * 0.0023 + this.angle * 3) * (8 * massScale);
-    const ripple = Math.sin(time * 0.006 + this.angle * 5) * (3 * massScale);
-    
+
+  update(massScale, delta, time) {
+    const k = 0.08;
+    const damping = 0.87;
+    const dt = Math.min(delta, 50) / 16.6;
+
+    const primaryLobe = Math.sin(time * 0.0014 + this.angle * 2.0) * (6.2 * massScale);
+    const secondaryLobe = Math.cos(time * 0.0026 + this.angle * 3.0) * (3.8 * massScale);
+    const ripple = Math.sin(time * 0.0052 - this.angle * 5.0) * (1.8 * massScale);
+
     this.targetOffset = primaryLobe + secondaryLobe + ripple;
-    
+
     const force = k * (this.targetOffset - this.offset);
-    this.velocity += force * (delta / 16.6);
-    this.velocity *= Math.pow(damping, delta / 16.6);
-    this.offset += this.velocity * (delta / 16.6);
+    this.velocity += force * dt;
+    this.velocity *= Math.pow(damping, dt);
+    this.offset += this.velocity * dt;
   }
 }
 
-function drawGlowCircle(graphics, x, y, radius, startColor, endColor, steps = 8) {
-  const r0 = startColor.r, g0 = startColor.g, b0 = startColor.b, a0 = startColor.a;
-  const r1 = endColor.r, g1 = endColor.g, b1 = endColor.b, a1 = endColor.a;
-  
-  for (let i = 0; i < steps; i++) {
-    const t = i / (steps - 1);
-    const r = radius * (1 - t * 0.9);
-    
-    const currR = Math.round(r0 + (r1 - r0) * t);
-    const currG = Math.round(g0 + (g1 - g0) * t);
-    const currB = Math.round(b0 + (b1 - b0) * t);
-    const currA = a0 + (a1 - a0) * t;
-    const hex = (currR << 16) + (currG << 8) + currB;
-    
-    graphics.fillStyle(hex, currA);
-    graphics.fillCircle(x, y, r);
+class AbsorptionParticle {
+  constructor(startX, startY, endX, endY, color, duration = 760) {
+    this.startX = startX;
+    this.startY = startY;
+    this.endX = endX;
+    this.endY = endY;
+    this.cpX = startX + (endX - startX) * 0.48;
+    this.cpY = startY + (Math.random() - 0.5) * 220;
+    this.color = color;
+    this.duration = duration;
+    this.time = 0;
+    this.x = startX;
+    this.y = startY;
+  }
+
+  update(delta) {
+    this.time += delta;
+    const t = Math.min(1.0, this.time / this.duration);
+    if (t < 0) return true;
+    const mt = 1 - t;
+    this.x = mt * mt * this.startX + 2 * mt * t * this.cpX + t * t * this.endX;
+    this.y = mt * mt * this.startY + 2 * mt * t * this.cpY + t * t * this.endY;
+    return t < 1.0;
   }
 }
+
+const QUALITY_PALETTE = {
+  best: { hex: 0x34f5a8, glow: 0x52ffb8, gold: 0xffd166, tex: 'entity-best' },
+  ok: { hex: 0x9fd8ff, glow: 0x7dd3fc, gold: 0xe2e8f0, tex: 'entity-ok' },
+  worst: { hex: 0xff3b5c, glow: 0xff6b3d, gold: 0xff9f43, tex: 'entity-worst' }
+};
 
 export default class GameScene extends Phaser.Scene {
   constructor() {
     super('GameScene');
-    this.particles = [];
-    this.absorptionParticles = [];
-    this.currents = [];
-    this.macroStructures = [];
-    this.membranePoints = [];
+    this.backdrop = null;
+    this.streamGraphics = null;
     this.graphics = null;
+    this.overlayGraphics = null;
+    this.playerGlowSprite = null;
+    this.absorptionParticles = [];
+    this.membranePoints = [];
+    this.entityPool = [];
+    this.sporePool = [];
     this.player = null;
+    this.barrelFilter = null;
+    this.barrelPulse = 0;
+    this.burstEmitter = null;
+    this.streakEmitter = null;
+    this.wakeEmitter = null;
+    this.showcaseScale = 1.45;
+    this.pointerDownPos = null;
+    this.pointerDownTime = 0;
+    this.lastPointer = { x: 0, y: 0 };
+    this.buttonHoveredIndex = null;
+    this.worldHoveredIndex = null;
   }
 
   create() {
-    this.bgGraphics = this.add.graphics();
-    this.bgGraphics.setScrollFactor(0);
-    this.bgGraphics.setDepth(-10);
-    this.graphics = this.add.graphics();
-    
-    // Position player cell
     const width = this.scale.width;
     const height = this.scale.height;
     const isMobile = width <= 768;
-    // Spawn at IntroScene's end position to slide smoothly into homeX
-    const px = isMobile ? width * 0.32 : 365;
-    
+
+    this.lastPointer.x = width * 0.5;
+    this.lastPointer.y = height * 0.5;
+
+    // 1. Seamless Nano Banana 3-layer parallax backdrop + caustic refraction + marine snow
+    this.backdrop = createParallaxBackdrop(this, {
+      deepAlpha: 1.0,
+      plumesAlpha: 0.45,
+      bokehAlpha: 0.42
+    });
+
+    // Graphics layers (clean depth separation)
+    this.streamGraphics = this.add.graphics();
+    this.streamGraphics.setDepth(2);
+
+    this.graphics = this.add.graphics();
+    this.graphics.setDepth(12);
+
+    this.overlayGraphics = this.add.graphics();
+    this.overlayGraphics.setDepth(18);
+
+    // Real additive volumetric glow halo behind the player cell
+    this.playerGlowSprite = this.add.image(width * 0.26, height / 2, 'soft-glow');
+    this.playerGlowSprite.setBlendMode(Phaser.BlendModes.ADD);
+    this.playerGlowSprite.setTint(0x2ef2d6);
+    this.playerGlowSprite.setAlpha(0.32);
+    this.playerGlowSprite.setDepth(10);
+
+    // Optional Phaser 4 WebGL Barrel warp filter for acid impact feedback
+    try {
+      if (this.cameras.main.filters && this.cameras.main.filters.external) {
+        this.barrelFilter = this.cameras.main.filters.external.addBarrel(1.0);
+      }
+    } catch (e) {
+      this.barrelFilter = null;
+    }
+
+    // GPU Particle Emitters (replaces flat fillCircle splashes)
+    try {
+      this.burstEmitter = this.add.particles(0, 0, 'soft-glow', {
+        speed: { min: 70, max: 290 },
+        angle: { min: 0, max: 360 },
+        scale: { start: 0.14, end: 0.0 },
+        alpha: { start: 0.85, end: 0.0 },
+        lifespan: { min: 380, max: 900 },
+        drag: 160,
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: false
+      });
+      this.burstEmitter.setDepth(20);
+
+      this.streakEmitter = this.add.particles(0, 0, 'spark-streak', {
+        speed: { min: 140, max: 420 },
+        angle: { min: 0, max: 360 },
+        rotate: { onEmit: (p) => Math.atan2(p.velocityY, p.velocityX) * (180 / Math.PI) },
+        scaleX: { start: 0.85, end: 0.15 },
+        scaleY: { start: 0.45, end: 0.08 },
+        alpha: { start: 0.88, end: 0.0 },
+        lifespan: { min: 280, max: 620 },
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: false
+      });
+      this.streakEmitter.setDepth(21);
+
+      this.wakeEmitter = this.add.particles(0, 0, 'soft-glow', {
+        speed: { min: 30, max: 95 },
+        angle: { min: 160, max: 200 },
+        scale: { start: 0.06, end: 0.0 },
+        alpha: { start: 0.55, end: 0.0 },
+        lifespan: { min: 300, max: 650 },
+        tint: [0x2ef2d6, 0x9ff7ea, 0xffd166],
+        blendMode: Phaser.BlendModes.ADD,
+        emitting: false
+      });
+      this.wakeEmitter.setDepth(9);
+    } catch (e) {
+      this.burstEmitter = null;
+      this.streakEmitter = null;
+      this.wakeEmitter = null;
+    }
+
+    // Spawn at IntroScene's Act 3 landing position for zero-jump handoff
+    const startShowcaseX = isMobile ? width * 0.24 : width * 0.26;
+    const baseRadius = isMobile ? 42 : 68;
+    this.showcaseScale = STATE.isPlaying ? 1.0 : 1.45;
+
     this.player = {
-      x: px,
+      x: STATE.isPlaying ? (isMobile ? width * 0.16 : 190) : startShowcaseX,
       y: height / 2,
+      targetY: height / 2,
       vx: 0,
       vy: 0,
+      ax: 0,
+      ay: 0,
       mass: 1.0,
-      radius: isMobile ? 45 : 78,
-      targetRadius: isMobile ? 45 : 78,
+      radius: baseRadius,
+      targetRadius: baseRadius,
       massScale: 1.0,
-      wobbleSpeed: 0.005,
       steerOffset: 0,
       rippleTime: 0,
-      rippleDuration: 350,
+      rippleDuration: 380,
       reproOrganelleAlpha: 0,
       ghosts: [],
-      glowColorRGB: { r: 46, g: 196, b: 182 },
-      glowHex: 0x2ec4b6,
-      tail: []
+      glowColorRGB: { r: 46, g: 242, b: 214 },
+      glowHex: 0x2ef2d6
     };
-    
+
     this.ringPulseScale = 0.0;
     this.ringPulseAlpha = 0.0;
     this.cameraZoom = 1.0;
-    
-    // Power-up power parameters (Spore Loop)
+
+    // Power-up spores
     this.lastSporeSpawnTime = 0;
     this.spores = [];
-    
-    // Viewport shake mechanics
+
+    // Screen shake decay
     this.shakeOffsetX = 0;
     this.shakeOffsetY = 0;
     this.shakeDecay = 0;
-    
+
+    // Pre-build reusable sprite pools for path entities (3 streams * 12 items = 36) & spores (6)
+    this.buildSpritePools();
+
     this.initMembrane();
-    this.initCurrents(width, height);
-    this.initSpaceStars(width, height);
-    
-    // Setup inputs
+
+    // Inputs
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys({
       w: Phaser.Input.Keyboard.KeyCodes.W,
@@ -275,70 +224,178 @@ export default class GameScene extends Phaser.Scene {
       d: Phaser.Input.Keyboard.KeyCodes.D
     });
 
-    // Steering is managed continuously by Phaser input updates in update() method
+    // Dual Controls: Direct In-World Stream Hover & Click + Hold-to-Steer
+    this.input.on('pointermove', (pointer) => {
+      this.lastPointer.x = pointer.x;
+      this.lastPointer.y = pointer.y;
+      if (STATE.isPlaying && !STATE.isTransitioning) {
+        this.updateWorldStreamHover(pointer.x, pointer.y);
+      } else {
+        this.setWorldHover(null);
+      }
+    });
 
-    // Register global renderer hooks so state.js can interact with this scene
+    this.input.on('pointerdown', (pointer) => {
+      this.pointerDownPos = { x: pointer.x, y: pointer.y };
+      this.pointerDownTime = performance.now();
+    });
+
+    this.input.on('pointerup', (pointer) => {
+      if (!STATE.isPlaying || STATE.isTransitioning) {
+        this.pointerDownPos = null;
+        return;
+      }
+      const downPos = this.pointerDownPos;
+      this.pointerDownPos = null;
+      if (!downPos) return;
+
+      const elapsed = performance.now() - this.pointerDownTime;
+      const moved = Math.hypot(pointer.x - downPos.x, pointer.y - downPos.y);
+
+      // Quick tap/click directly on one of the glowing Bezier currents selects it!
+      if (elapsed < 280 && moved < 16) {
+        const hitIdx = this.findClosestPathAtPoint(pointer.x, pointer.y, 74);
+        if (hitIdx !== null) {
+          STATE_CONTROLLER.choosePath(hitIdx);
+        }
+      }
+    });
+
+    // Expose hook for main.js HUD directional buttons to highlight in-world currents
     window.renderer = this;
-    
-    // Handle window resize dynamically
+    window.setHUDPathHover = (idx) => {
+      this.buttonHoveredIndex = idx;
+      this.syncActiveHoverState();
+    };
+
     this.scale.on('resize', this.resize, this);
-    
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', this.resize, this);
+    });
+
     if (STATE.isPlaying) {
       this.generatePaths();
     }
   }
 
+  buildSpritePools() {
+    this.entityPool = [];
+    for (let i = 0; i < 42; i++) {
+      const glow = this.add.image(-200, -200, 'soft-glow');
+      glow.setBlendMode(Phaser.BlendModes.ADD);
+      glow.setVisible(false);
+      glow.setDepth(5);
+
+      const spr = this.add.image(-200, -200, 'entity-ok');
+      spr.setVisible(false);
+      spr.setDepth(7);
+
+      this.entityPool.push({ sprite: spr, glow });
+    }
+
+    this.sporePool = [];
+    for (let i = 0; i < 6; i++) {
+      const glow = this.add.image(-200, -200, 'soft-glow');
+      glow.setBlendMode(Phaser.BlendModes.ADD);
+      glow.setVisible(false);
+      glow.setDepth(8);
+
+      const spr = this.add.image(-200, -200, 'spore-speed');
+      spr.setVisible(false);
+      spr.setDepth(9);
+
+      this.sporePool.push({ sprite: spr, glow });
+    }
+  }
+
+  enterGameplayTransition() {
+    const height = this.scale.height;
+    if (this.player) {
+      this.player.targetY = height / 2;
+      this.player.steerOffset = 0;
+    }
+    this.generatePaths();
+  }
+
+  setWorldHover(idx) {
+    if (this.worldHoveredIndex === idx) return;
+    this.worldHoveredIndex = idx;
+    this.syncActiveHoverState();
+  }
+
+  syncActiveHoverState() {
+    const activeIdx = this.buttonHoveredIndex !== null ? this.buttonHoveredIndex : this.worldHoveredIndex;
+    STATE.hoveredPathIndex = activeIdx;
+
+    if (this.game && this.game.canvas) {
+      this.game.canvas.style.cursor =
+        STATE.isPlaying && !STATE.isTransitioning && this.worldHoveredIndex !== null ? 'pointer' : 'default';
+    }
+
+    const btnIds = ['btn-up', 'btn-forward', 'btn-down'];
+    btnIds.forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.toggle('is-hovered', activeIdx === i);
+      }
+    });
+  }
+
+  findClosestPathAtPoint(px, py, maxDist = 70) {
+    if (!STATE.paths || STATE.paths.length === 0 || !this.player) return null;
+    if (px < this.player.x + 56) return null;
+
+    let bestIdx = null;
+    let minDist = maxDist;
+
+    STATE.paths.forEach((p, idx) => {
+      for (let s = 1; s <= 24; s++) {
+        const t = s / 24;
+        const pt = this.getBezierPoint(p, t, 0);
+        const d = Math.hypot(px - pt.x, py - pt.y);
+        if (d < minDist) {
+          minDist = d;
+          bestIdx = idx;
+        }
+      }
+    });
+    return bestIdx;
+  }
+
+  updateWorldStreamHover(px, py) {
+    const hitIdx = this.findClosestPathAtPoint(px, py, 70);
+    this.setWorldHover(hitIdx);
+  }
+
   initMembrane() {
     this.membranePoints = [];
-    const numPoints = 16;
+    const numPoints = 18;
     for (let i = 0; i < numPoints; i++) {
       const angle = (i / numPoints) * Math.PI * 2;
       this.membranePoints.push(new MembranePoint(angle, this.player.radius));
     }
   }
 
-  initCurrents(width, height) {
-    this.currents = [];
-    for (let i = 0; i < 160; i++) {
-      this.currents.push(new BackgroundDust(width, height));
+  emitSplash(x, y, hex, count = 22, includeStreaks = false) {
+    if (this.burstEmitter) {
+      this.burstEmitter.setParticleTint([hex, 0xffffff]);
+      this.burstEmitter.setPosition(x, y);
+      this.burstEmitter.explode(count);
     }
-
-    this.macroStructures = [];
-    for (let i = 0; i < 5; i++) {
-      const ms = new GameMacroStructure(width, height);
-      ms.scaleWidth = width;
-      ms.scaleHeight = height;
-      this.macroStructures.push(ms);
-    }
-  }
-
-  initSpaceStars(width, height) {
-    this.spaceStars = [];
-    const colors = [0xffffff, 0x90e0ef, 0xcaf0f8, 0xffd166, 0xff85a1]; // White, cyan, blue, pale gold, soft pink
-    for (let i = 0; i < 120; i++) {
-      this.spaceStars.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        z: 1.5 + Math.random() * 4.5, // Parallax depth factor
-        size: 0.5 + Math.random() * 1.0,
-        color: colors[i % colors.length],
-        twinkleSpeed: 0.0015 + Math.random() * 0.0025,
-        seed: Math.random() * 100
-      });
+    if (includeStreaks && this.streakEmitter) {
+      this.streakEmitter.setParticleTint([hex, 0xffd166]);
+      this.streakEmitter.setPosition(x, y);
+      this.streakEmitter.explode(Math.round(count * 0.65));
     }
   }
 
   spawnBestPathBurst(x, y) {
-    const count = 12 + Math.floor(Math.random() * 5);
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 1.0 + Math.random() * 1.0;
-      const vx = Math.cos(angle) * speed;
-      const vy = Math.sin(angle) * speed;
-      const size = 2 + Math.random();
-      const life = 36;
-      this.particles.push(new Particle(x, y, 0x2ecc71, size, vx, vy, life, 0.3));
-    }
+    this.emitSplash(x, y, 0x34f5a8, 18, true);
+  }
+
+  spawnChoiceSplash(x, y, quality) {
+    const pal = QUALITY_PALETTE[quality] || QUALITY_PALETTE.ok;
+    this.emitSplash(x, y, pal.hex, 28, quality !== 'ok');
   }
 
   spawnNutrientAbsorptionTrail() {
@@ -347,32 +404,39 @@ export default class GameScene extends Phaser.Scene {
     for (let i = 0; i < 8; i++) {
       const startX = width + 10;
       const startY = Math.random() * height;
-      const delay = i * 60;
-      const p = new AbsorptionParticle(startX, startY, this.player.x, this.player.y, 0x2ecc71, 800);
+      const delay = i * 55;
+      const p = new AbsorptionParticle(startX, startY, this.player.x, this.player.y, 0x34f5a8, 760);
       p.time = -delay;
       this.absorptionParticles.push(p);
     }
   }
 
   triggerMembraneRipple() {
-    this.player.rippleTime = 350;
+    this.player.rippleTime = 380;
+  }
+
+  triggerRingPulse() {
+    this.ringPulseScale = 0.0;
+    this.ringPulseAlpha = 0.92;
   }
 
   resize(gameSize) {
     const width = gameSize.width;
     const height = gameSize.height;
     const isMobile = width <= 768;
-    
-    this.player.radius = isMobile ? 45 : 78;
-    this.player.targetRadius = isMobile ? 45 : 78;
-    this.player.x = isMobile ? width * 0.16 : 180;
-    
-    const minY = isMobile ? 140 : 190;
-    const maxY = height - 120;
+
+    if (this.backdrop) this.backdrop.resize(width, height);
+
+    const baseRad = isMobile ? 42 : 68;
+    this.player.radius = baseRad;
+    this.player.targetRadius = baseRad;
+    this.player.x = STATE.isPlaying ? (isMobile ? width * 0.16 : 190) : (isMobile ? width * 0.24 : width * 0.26);
+
+    const minY = isMobile ? 140 : 175;
+    const maxY = height - 135;
     this.player.y = Math.max(minY, Math.min(maxY, this.player.y));
     this.player.targetY = Math.max(minY, Math.min(maxY, this.player.targetY));
-    
-    this.initSpaceStars(width, height);
+
     if (STATE.isPlaying) {
       this.generatePaths();
     }
@@ -383,79 +447,63 @@ export default class GameScene extends Phaser.Scene {
     const height = this.scale.height;
     const startX = this.player.x;
     const startY = this.player.y;
-    const endX = width - 120;
-    
+    const endX = width - (width <= 768 ? 50 : 115);
+
     const qualities = ['best', 'ok', 'worst'];
     if (STATE.hasLifeline) {
       qualities[0] = 'best';
     }
-    
-    // Shuffle path qualities
+
     for (let i = qualities.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [qualities[i], qualities[j]] = [qualities[j], qualities[i]];
     }
-    
+
     const isMobile = width <= 768;
-    const minY = isMobile ? 140 : 190;
-    const maxY = height - 120;
-    const gap = Math.min(210, (maxY - minY) * 0.35);
+    const minY = isMobile ? 150 : 185;
+    const maxY = height - (isMobile ? 150 : 145);
+    const gap = Math.min(195, (maxY - minY) * 0.36);
     const middleY = Math.max(minY + gap, Math.min(maxY - gap, startY));
-    const endYPositions = [
-      middleY - gap,
-      middleY,
-      middleY + gap
-    ];
-    
+    const endYPositions = [middleY - gap, middleY, middleY + gap];
+
     STATE.paths = [];
-    
     for (let i = 0; i < 3; i++) {
       const endY = endYPositions[i];
-      const cp1X = startX + (endX - startX) * 0.35;
-      const cp1Y = startY + (endY - startY) * 0.45;
-      const cp2X = startX + (endX - startX) * 0.65;
+      const cp1X = startX + (endX - startX) * 0.34;
+      const cp1Y = startY + (endY - startY) * 0.44;
+      const cp2X = startX + (endX - startX) * 0.66;
       const cp2Y = endY;
-      
+
       STATE.paths.push({
         index: i,
         quality: qualities[i],
-        startY: startY,
-        endY: endY,
-        cp1X: cp1X,
-        cp1Y: cp1Y,
-        cp2X: cp2X,
-        cp2Y: cp2Y,
-        endX: endX,
-        particles: this.generatePathNutrients(startX, startY, cp1X, cp1Y, cp2X, cp2Y, endX, endY, qualities[i])
+        startY,
+        endY,
+        cp1X,
+        cp1Y,
+        cp2X,
+        cp2Y,
+        endX,
+        particles: this.generatePathNutrients(qualities[i])
       });
     }
-    
+
     this.pathGenerationTime = Date.now();
     if (window.updateButtonVisuals) {
       window.updateButtonVisuals();
     }
   }
 
-  generatePathNutrients(x0, y0, cx1, cy1, cx2, cy2, x3, y3, quality) {
+  generatePathNutrients(quality) {
     const list = [];
-    const count = 12;
-    
-    let color = 'rgba(240, 240, 240, ALPHA)';
-    if (quality === 'best') color = 'rgba(46, 204, 113, ALPHA)';
-    if (quality === 'worst') color = 'rgba(231, 76, 60, ALPHA)';
-    
+    const count = 9;
     for (let i = 0; i < count; i++) {
-      const spikes = 5 + Math.floor(Math.random() * 4);
-      const spikeHeights = Array.from({length: spikes}, () => 0.35 + Math.random() * 0.65);
-      
       list.push({
-        t: i / count,
-        size: quality === 'best' ? 6 + Math.random() * 3 : 5 + Math.random() * 2,
-        color: color,
+        t: (i + 0.35) / count,
+        scaleBase: quality === 'best' ? 0.165 + Math.random() * 0.04 : 0.145 + Math.random() * 0.035,
         pulseOffset: Math.random() * Math.PI * 2,
-        spikes: spikes,
-        spikeHeights: spikeHeights,
-        rotSpeed: (0.015 + Math.random() * 0.02) * (Math.random() > 0.5 ? 1 : -1)
+        rotOffset: Math.random() * Math.PI * 2,
+        rotSpeed: (0.0005 + Math.random() * 0.0008) * (Math.random() > 0.5 ? 1 : -1)
       });
     }
     return list;
@@ -467,295 +515,114 @@ export default class GameScene extends Phaser.Scene {
     const mt3 = mt2 * mt;
     const t2 = t * t;
     const t3 = t2 * t;
-    
-    const x = mt3 * (this.player.x - shiftX) + 3 * mt2 * t * (p.cp1X - shiftX) + 3 * mt * t2 * (p.cp2X - shiftX) + t3 * (p.endX - shiftX);
+
+    const x =
+      mt3 * (this.player.x - shiftX) +
+      3 * mt2 * t * (p.cp1X - shiftX) +
+      3 * mt * t2 * (p.cp2X - shiftX) +
+      t3 * (p.endX - shiftX);
     const y = mt3 * p.startY + 3 * mt2 * t * p.cp1Y + 3 * mt * t2 * p.cp2Y + t3 * p.endY;
-    
+
     return { x, y };
   }
 
-  spawnChoiceSplash(x, y, quality) {
-    let color = 'rgba(240, 240, 240, ALPHA)';
-    if (quality === 'best') color = 'rgba(46, 204, 113, ALPHA)';
-    if (quality === 'worst') color = 'rgba(231, 76, 60, ALPHA)';
-    
-    for (let i = 0; i < 45; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 2.5 + Math.random() * 8.5;
-      this.particles.push(new Particle(
-        x,
-        y,
-        color,
-        2.0 + Math.random() * 4.5,
-        Math.cos(angle) * speed,
-        Math.sin(angle) * speed,
-        35 + Math.floor(Math.random() * 25)
-      ));
-    }
+  hideSpritePools() {
+    this.entityPool.forEach((e) => {
+      e.sprite.setVisible(false);
+      e.glow.setVisible(false);
+    });
+    this.sporePool.forEach((s) => {
+      s.sprite.setVisible(false);
+      s.glow.setVisible(false);
+    });
   }
 
-  triggerRingPulse() {
-    this.ringPulseScale = 0.0;
-    this.ringPulseAlpha = 1.0;
-  }
+  drawStreamRibbons(time, trT) {
+    this.streamGraphics.clear();
+    if (!STATE.isPlaying || !STATE.paths || STATE.paths.length === 0) return;
 
-  draw3DBackground(time) {
-    const width = this.scale.width;
-    const height = this.scale.height;
+    const hoveredIdx = STATE.hoveredPathIndex;
 
-    // 1. Transparent base to let full-screen nebula show through
-    this.bgGraphics.fillStyle(0x000000, 0.0);
-    this.bgGraphics.fillRect(0, 0, width, height);
+    STATE.paths.forEach((p, idx) => {
+      const shiftX = trT * (p.endX - this.player.x);
+      const pal = QUALITY_PALETTE[p.quality] || QUALITY_PALETTE.ok;
+      const isHovered = hoveredIdx === idx;
+      const isDimmed = hoveredIdx !== null && hoveredIdx !== idx;
 
-    // 2. Volumetric Space Nebulae (glowing interstellar gas clouds)
-    // Cloud 1: Deep Indigo Nebula
-    const neb1X = width * 0.3 + Math.sin(time * 0.0003) * 60;
-    const neb1Y = height * 0.4 + Math.cos(time * 0.0002) * 40;
-    const neb1R = Math.min(width, height) * 0.65;
-    for (let j = 0; j < 5; j++) {
-      const radius = neb1R * (1.0 - j * 0.15);
-      const alpha = 0.035 * (1.0 - j * 0.18);
-      this.bgGraphics.fillStyle(0x0a1128, alpha); // Dark Indigo
-      this.bgGraphics.fillCircle(neb1X, neb1Y, radius);
-    }
+      const pts = [];
+      const steps = 38;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const pt = this.getBezierPoint(p, t, shiftX);
+        if (p.quality === 'worst') {
+          const wob = Math.sin(time * 0.006 + t * 14) * 3.5 * Math.sin(t * Math.PI);
+          pt.y += wob;
+        }
+        pts.push(pt);
+      }
 
-    // Cloud 2: Deep Violet/Magenta Nebula
-    const neb2X = width * 0.7 + Math.cos(time * 0.00025) * 50;
-    const neb2Y = height * 0.65 + Math.sin(time * 0.00035) * 40;
-    const neb2R = Math.min(width, height) * 0.5;
-    for (let j = 0; j < 5; j++) {
-      const radius = neb2R * (1.0 - j * 0.15);
-      const alpha = 0.025 * (1.0 - j * 0.18);
-      this.bgGraphics.fillStyle(0x1a0826, alpha); // Violet
-      this.bgGraphics.fillCircle(neb2X, neb2Y, radius);
-    }
+      const alphaMult = isHovered ? 1.85 : isDimmed ? 0.55 : 1.0;
 
-    // Cloud 3: Deep Cyan/Teal Nebula
-    const neb3X = width * 0.55 + Math.sin(time * 0.0002) * 80;
-    const neb3Y = height * 0.2 + Math.cos(time * 0.0003) * 50;
-    const neb3R = Math.min(width, height) * 0.45;
-    for (let j = 0; j < 4; j++) {
-      const radius = neb3R * (1.0 - j * 0.18);
-      const alpha = 0.02 * (1.0 - j * 0.22);
-      this.bgGraphics.fillStyle(0x03242c, alpha); // Cyan/Teal
-      this.bgGraphics.fillCircle(neb3X, neb3Y, radius);
-    }
+      // Render smooth feathered ribbons so currents dissolve organically into the abyss (zero flat cut-off!)
+      for (let i = 0; i < pts.length - 1; i++) {
+        const u = i / (pts.length - 1);
+        const startFade = Math.min(1, u / 0.08);
+        const endFade = Math.min(1, (1 - u) / 0.24);
+        const segFade = startFade * endFade;
+        if (segFade <= 0.01) continue;
 
-    // 3. Draw 3D Space Stars (distant, sharp, twinkling)
-    if (this.spaceStars) {
-      this.spaceStars.forEach(s => {
-        const twinkle = 0.4 + 0.6 * Math.sin(time * s.twinkleSpeed + s.seed);
-        this.bgGraphics.fillStyle(s.color, twinkle * (0.4 + (1 / s.z) * 0.6));
-        this.bgGraphics.fillCircle(s.x, s.y, s.size);
-      });
-    }
+        const a = pts[i];
+        const b = pts[i + 1];
 
-    // (Organic cell-wall membrane blobs removed to keep the gameplay background clean and distraction-free)
-  }
+        this.streamGraphics.lineStyle(isHovered ? 34 : 22, pal.hex, Math.min(0.28, 0.068 * alphaMult) * segFade);
+        this.streamGraphics.lineBetween(a.x, a.y, b.x, b.y);
 
-  drawOrganicMembraneBlobs(time) {
-    const width = this.scale.width;
-    const height = this.scale.height;
-    const minDim = Math.min(width, height);
+        this.streamGraphics.lineStyle(isHovered ? 7.5 : 4.2, pal.glow, Math.min(0.42, 0.14 * alphaMult) * segFade);
+        this.streamGraphics.lineBetween(a.x, a.y, b.x, b.y);
 
-    // ==================== RIGHT SIDE WALLS ====================
-    // ---------- LAYER 1: Largest dark blob — occupies top-right quadrant ----------
-    // Slowly drifting amorphous mass, very dark charcoal color
-    const b1CX = width * 0.82;
-    const b1CY = height * 0.28;
-    const b1R  = minDim * 0.42;
-    const b1Points = [];
-    const bSteps = 28;
-    for (let i = 0; i <= bSteps; i++) {
-      const t = i / bSteps;
-      const baseAngle = t * Math.PI * 2;
-      // Compound sinusoidal deformation to get that amoeba-like shape
-      const deform =
-        Math.sin(baseAngle * 2.3 + time * 0.00018) * (b1R * 0.18) +
-        Math.sin(baseAngle * 3.7 + time * 0.00012) * (b1R * 0.09) +
-        Math.cos(baseAngle * 1.6 + time * 0.00025) * (b1R * 0.12);
-      const r = b1R + deform;
-      b1Points.push({ x: b1CX + Math.cos(baseAngle) * r, y: b1CY + Math.sin(baseAngle) * r });
-    }
-    this.graphics.fillStyle(0x181818, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b1Points[0].x, b1Points[0].y);
-    for (let i = 1; i < b1Points.length; i++) this.graphics.lineTo(b1Points[i].x, b1Points[i].y);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    // Subtle inner highlight to give 3D volume
-    this.graphics.fillStyle(0x272727, 0.55);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b1Points[0].x, b1Points[0].y);
-    for (let i = 1; i < b1Points.length; i++) this.graphics.lineTo(b1Points[i].x - b1R * 0.08, b1Points[i].y - b1R * 0.06);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    // Rim highlight edge — thin bright-ish edge like in the reference
-    this.graphics.lineStyle(2.5, 0x4a4a4a, 0.45);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b1Points[0].x, b1Points[0].y);
-    for (let i = 1; i < b1Points.length; i++) this.graphics.lineTo(b1Points[i].x, b1Points[i].y);
-    this.graphics.closePath();
-    this.graphics.strokePath();
+        this.streamGraphics.lineStyle(isHovered ? 2.1 : 1.15, pal.gold, Math.min(0.75, 0.24 * alphaMult) * segFade);
+        this.streamGraphics.lineBetween(a.x, a.y, b.x, b.y);
+      }
 
-    // ---------- LAYER 2: Second organic blob — smaller, overlapping at upper right ----------
-    const b2CX = width * 0.72;
-    const b2CY = height * 0.12;
-    const b2R  = minDim * 0.22;
-    const b2Points = [];
-    for (let i = 0; i <= bSteps; i++) {
-      const t = i / bSteps;
-      const baseAngle = t * Math.PI * 2;
-      const deform =
-        Math.cos(baseAngle * 2.1 + time * 0.00022) * (b2R * 0.22) +
-        Math.sin(baseAngle * 4.0 + time * 0.00015) * (b2R * 0.10);
-      const r = b2R + deform;
-      b2Points.push({ x: b2CX + Math.cos(baseAngle) * r, y: b2CY + Math.sin(baseAngle) * r });
-    }
-    this.graphics.fillStyle(0x131313, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b2Points[0].x, b2Points[0].y);
-    for (let i = 1; i < b2Points.length; i++) this.graphics.lineTo(b2Points[i].x, b2Points[i].y);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    this.graphics.lineStyle(1.5, 0x383838, 0.55);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b2Points[0].x, b2Points[0].y);
-    for (let i = 1; i < b2Points.length; i++) this.graphics.lineTo(b2Points[i].x, b2Points[i].y);
-    this.graphics.closePath();
-    this.graphics.strokePath();
-
-    // ---------- LAYER 3: A long finger/tendril fold draping down the right side ----------
-    const tendrilPoints = [];
-    const tSteps = 22;
-    for (let i = 0; i <= tSteps; i++) {
-      const t = i / tSteps;
-      const y = height * (-0.05) + t * (height * 1.1);
-      const baseX = width * 0.88;
-      const waver =
-        Math.sin(t * Math.PI * 2.4 + time * 0.00020) * (width * 0.06) +
-        Math.cos(t * Math.PI * 1.1 + time * 0.00014) * (width * 0.03);
-      tendrilPoints.push({ x: baseX + waver, y });
-    }
-    this.graphics.fillStyle(0x0e0e0e, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(tendrilPoints[0].x, tendrilPoints[0].y);
-    for (let i = 1; i < tendrilPoints.length; i++) this.graphics.lineTo(tendrilPoints[i].x, tendrilPoints[i].y);
-    this.graphics.lineTo(width + 60, height * 1.1);
-    this.graphics.lineTo(width + 60, -height * 0.05);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    // Edge glow
-    this.graphics.lineStyle(2, 0x333333, 0.6);
-    this.graphics.beginPath();
-    this.graphics.moveTo(tendrilPoints[0].x, tendrilPoints[0].y);
-    for (let i = 1; i < tendrilPoints.length; i++) this.graphics.lineTo(tendrilPoints[i].x, tendrilPoints[i].y);
-    this.graphics.strokePath();
-
-    // ==================== LEFT SIDE WALLS ====================
-    // ---------- LAYER 4: Large organic blob — occupies top-left quadrant ----------
-    const b3CX = width * 0.05;
-    const b3CY = height * 0.18;
-    const b3R  = minDim * 0.16;
-    const b3Points = [];
-    for (let i = 0; i <= bSteps; i++) {
-      const t = i / bSteps;
-      const baseAngle = t * Math.PI * 2;
-      const deform =
-        Math.sin(baseAngle * 1.9 + time * 0.00016) * (b3R * 0.16) +
-        Math.cos(baseAngle * 3.3 + time * 0.00014) * (b3R * 0.11) +
-        Math.sin(baseAngle * 2.1 + time * 0.00021) * (b3R * 0.07);
-      const r = b3R + deform;
-      b3Points.push({ x: b3CX + Math.cos(baseAngle) * r, y: b3CY + Math.sin(baseAngle) * r });
-    }
-    this.graphics.fillStyle(0x181818, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b3Points[0].x, b3Points[0].y);
-    for (let i = 1; i < b3Points.length; i++) this.graphics.lineTo(b3Points[i].x, b3Points[i].y);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    // Inner volume highlight (left-shifted to light source from center)
-    this.graphics.fillStyle(0x272727, 0.55);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b3Points[0].x, b3Points[0].y);
-    for (let i = 1; i < b3Points.length; i++) this.graphics.lineTo(b3Points[i].x + b3R * 0.08, b3Points[i].y + b3R * 0.06);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    // Rim highlight
-    this.graphics.lineStyle(2.5, 0x4a4a4a, 0.45);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b3Points[0].x, b3Points[0].y);
-    for (let i = 1; i < b3Points.length; i++) this.graphics.lineTo(b3Points[i].x, b3Points[i].y);
-    this.graphics.closePath();
-    this.graphics.strokePath();
-
-    // ---------- LAYER 5: Second organic blob — bottom-left quadrant ----------
-    const b4CX = width * 0.03;
-    const b4CY = height * 0.82;
-    const b4R  = minDim * 0.14;
-    const b4Points = [];
-    for (let i = 0; i <= bSteps; i++) {
-      const t = i / bSteps;
-      const baseAngle = t * Math.PI * 2;
-      const deform =
-        Math.cos(baseAngle * 2.5 + time * 0.00019) * (b4R * 0.15) +
-        Math.sin(baseAngle * 3.8 + time * 0.00011) * (b4R * 0.08);
-      const r = b4R + deform;
-      b4Points.push({ x: b4CX + Math.cos(baseAngle) * r, y: b4CY + Math.sin(baseAngle) * r });
-    }
-    this.graphics.fillStyle(0x131313, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b4Points[0].x, b4Points[0].y);
-    for (let i = 1; i < b4Points.length; i++) this.graphics.lineTo(b4Points[i].x, b4Points[i].y);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    this.graphics.lineStyle(1.5, 0x383838, 0.55);
-    this.graphics.beginPath();
-    this.graphics.moveTo(b4Points[0].x, b4Points[0].y);
-    for (let i = 1; i < b4Points.length; i++) this.graphics.lineTo(b4Points[i].x, b4Points[i].y);
-    this.graphics.closePath();
-    this.graphics.strokePath();
-
-    // ---------- LAYER 6: Left tendril/fold draping down the left side ----------
-    const leftTendrilPoints = [];
-    for (let i = 0; i <= tSteps; i++) {
-      const t = i / tSteps;
-      const y = height * (-0.05) + t * (height * 1.1);
-      const baseX = width * 0.02;
-      const waver =
-        Math.sin(t * Math.PI * 2.2 - time * 0.00018) * (width * 0.012) +
-        Math.cos(t * Math.PI * 1.3 - time * 0.00012) * (width * 0.006);
-      leftTendrilPoints.push({ x: baseX + waver, y });
-    }
-    this.graphics.fillStyle(0x0e0e0e, 1.0);
-    this.graphics.beginPath();
-    this.graphics.moveTo(leftTendrilPoints[0].x, leftTendrilPoints[0].y);
-    for (let i = 1; i < leftTendrilPoints.length; i++) this.graphics.lineTo(leftTendrilPoints[i].x, leftTendrilPoints[i].y);
-    this.graphics.lineTo(-60, height * 1.1);
-    this.graphics.lineTo(-60, -height * 0.05);
-    this.graphics.closePath();
-    this.graphics.fillPath();
-    this.graphics.lineStyle(2, 0x333333, 0.6);
-    this.graphics.beginPath();
-    this.graphics.moveTo(leftTendrilPoints[0].x, leftTendrilPoints[0].y);
-    for (let i = 1; i < leftTendrilPoints.length; i++) this.graphics.lineTo(leftTendrilPoints[i].x, leftTendrilPoints[i].y);
-    this.graphics.strokePath();
+      // Flowing traveling highlight pulse along each ribbon (directs eye forward)
+      const flowHead = 1.0 - ((time * (0.00028 + STATE.currentSpeed * 0.00009) + idx * 0.33) % 1.0);
+      const i0 = Math.max(0, Math.floor((flowHead - 0.12) * steps));
+      const i1 = Math.min(steps, Math.ceil(flowHead * steps));
+      if (i1 > i0) {
+        tracePoints(this.streamGraphics, pts.slice(i0, i1 + 1), false);
+        this.streamGraphics.lineStyle(isHovered ? 3.4 : 2.1, 0xffffff, Math.min(0.72, 0.30 * alphaMult));
+        this.streamGraphics.strokePath();
+      }
+    });
   }
 
   update(time, delta) {
+    const dt = Math.min(delta, 50) / 16.6;
+    const width = this.scale.width;
+    const height = this.scale.height;
+    const isMobile = width <= 768;
+
     this.graphics.clear();
-    this.bgGraphics.clear();
-    this.draw3DBackground(time);
-    
-    // Update fork selection timer and check auto-choice / poll inputs
+    this.overlayGraphics.clear();
+
+    // Update seamless Nano Banana parallax backdrop
+    if (this.backdrop) {
+      this.backdrop.update(time, delta, {
+        scrollSpeed: STATE.isPlaying ? STATE.currentSpeed * 0.72 : 0.26,
+        pointerX: this.lastPointer.x,
+        pointerY: this.lastPointer.y,
+        width,
+        height
+      });
+    }
+
+    // Update fork selection timer
     if (STATE.isPlaying && !STATE.isTransitioning) {
       STATE.distanceTraveled += STATE.currentSpeed * (delta / 1000) * 10;
-      
-      // Tick down choice timer
+
       STATE.forkTimer -= delta / 1000;
       if (STATE.forkTimer <= 0 && STATE.paths && STATE.paths.length > 0) {
-        // Auto-select path based on player's vertical proximity to the endY lane
-        let closestPathIndex = 1; // Default to middle
+        let closestPathIndex = 1;
         let minDist = Infinity;
         STATE.paths.forEach((p, idx) => {
           const dist = Math.abs(this.player.y - p.endY);
@@ -767,23 +634,18 @@ export default class GameScene extends Phaser.Scene {
         STATE_CONTROLLER.choosePath(closestPathIndex, true);
       }
     }
-    
-    const width = this.scale.width;
-    const height = this.scale.height;
-    const isMobile = width <= 768;
-    
-    // 1. Update Game Physics Entities with Continuous Vector Mechanics
+
+    // 1. Continuous vector propulsion physics
     this.player.ax = 0;
     this.player.ay = 0;
-    
-    const isImmune = STATE.activeMutation === 'immune' && time < STATE.mutationExpiration;
-    const isSpeedy = STATE.activeMutation === 'speed' && time < STATE.mutationExpiration;
-    
-    // Check propulsion input forces (W/S/A/D/Arrows/Space)
+
+    const isImmune = STATE.activeMutation === 'immune' && Date.now() < STATE.mutationExpiration;
+    const isSpeedy = STATE.activeMutation === 'speed' && Date.now() < STATE.mutationExpiration;
+
     let appliedThrust = false;
     let pushDirectionX = 0;
     let pushDirectionY = 0;
-    
+
     if (STATE.isPlaying) {
       if (this.cursors && this.keys) {
         if (this.cursors.up.isDown || this.keys.w.isDown) {
@@ -793,7 +655,6 @@ export default class GameScene extends Phaser.Scene {
           pushDirectionY = 1;
           appliedThrust = true;
         }
-        
         if (this.cursors.left.isDown) {
           pushDirectionX = -1;
           appliedThrust = true;
@@ -802,75 +663,61 @@ export default class GameScene extends Phaser.Scene {
           appliedThrust = true;
         }
       }
-      
+
       const pointer = this.input.activePointer;
-      if (pointer && pointer.isDown) {
+      // Only steer continuously toward pointer after brief press/drag (so quick clicks cleanly choose streams!)
+      const holdElapsed = this.pointerDownPos ? performance.now() - this.pointerDownTime : 0;
+      if (pointer && pointer.isDown && holdElapsed > 120) {
         const dx = pointer.x - this.player.x;
         const dy = pointer.y - this.player.y;
-        const len = Math.sqrt(dx * dx + dy * dy);
-        if (len > 10) {
+        const len = Math.hypot(dx, dy);
+        if (len > 14) {
           pushDirectionX = dx / len;
           pushDirectionY = dy / len;
           appliedThrust = true;
         }
       }
     }
-    
-    // Apply Propulsion thrust forces and Mass/Radius costs
+
     if (appliedThrust) {
-      const scaleExponent = CONFIG.growthScaleExponent;
-      const baseRadius = isMobile ? 45 : 78;
-      this.player.massScale = Math.log(1.0 + this.player.mass) * 1.4;
-      this.player.radius = baseRadius * Math.pow(this.player.massScale, scaleExponent);
-      
       const currentForce = CONFIG.propulsionForce * (isSpeedy ? 2.0 : 1.0);
-      this.player.ax = pushDirectionX * currentForce * 0.02; // extremely slow horizontal force
+      this.player.ax = pushDirectionX * currentForce * 0.02;
       this.player.ay = pushDirectionY * currentForce;
-      
-      // Expire mass on direction inputs
-      const massCost = CONFIG.propulsionMassCost * (delta / 16.6) * 0.01;
-      this.player.mass = Math.max(0.4, this.player.mass - massCost);
-      
-      // Eject a propulsion micro-particle backwards
-      if (Math.random() < 0.35) {
-        const backAngle = Math.atan2(pushDirectionY, pushDirectionX) + Math.PI + (Math.random() - 0.5) * 0.5;
-        const backSpeed = 4.0 + Math.random() * 3.0;
-        this.particles.push(new Particle(
-          this.player.x - Math.cos(backAngle) * this.player.radius * 0.6,
-          this.player.y - Math.sin(backAngle) * this.player.radius * 0.6,
-          0xffffff,
-          1.5 + Math.random() * 2.0,
-          Math.cos(backAngle) * backSpeed + this.player.vx * 0.3,
-          Math.sin(backAngle) * backSpeed + this.player.vy * 0.3,
-          18 + Math.floor(Math.random() * 10)
-        ));
+      this.player.mass = Math.max(0.4, this.player.mass - CONFIG.propulsionMassCost * dt * 0.01);
+
+      if (this.wakeEmitter && Math.random() < 0.45) {
+        this.wakeEmitter.setPosition(this.player.x - this.player.radius * 0.85, this.player.y);
+        this.wakeEmitter.explode(1);
       }
     }
-    
-    // Vector Integration (Kinematics & Viscous Drag Friction)
-    const dt = delta / 16.6;
-    this.player.vx += this.player.ax * dt;
+
+    this.player.vx = Phaser.Math.Clamp(this.player.vx + this.player.ax * dt, -0.021, 0.021);
     this.player.vy += this.player.ay * dt;
-    
-    // Clamp horizontal velocity to 1mm / 3 seconds (approx 0.021 pixels per frame)
-    this.player.vx = Phaser.Math.Clamp(this.player.vx, -0.021, 0.021);
-    
     this.player.vx *= Math.pow(CONFIG.frictionFactor, dt);
     this.player.vy *= Math.pow(CONFIG.frictionFactor, dt);
     this.player.x += this.player.vx * dt;
     this.player.y += this.player.vy * dt;
-    
-    // Smoothly align player to targetY during transition
+
     if (STATE.isTransitioning && this.player.targetY !== undefined) {
       this.player.y += (this.player.targetY - this.player.y) * 0.12 * dt;
       this.player.vy = 0;
     }
-    
-    // Always restore player back towards home X position to keep them mostly static horizontally
-    const homeX = isMobile ? width * 0.16 : 180;
-    this.player.x += (homeX - this.player.x) * 0.003 * dt;
-    
-    // Scroll viewport screen-shake offset decay
+
+    // Smoothly transition from Title Showcase position/scale to Gameplay home position/scale
+    const targetShowcaseScale = STATE.isPlaying ? 1.0 : 1.45;
+    this.showcaseScale += (targetShowcaseScale - this.showcaseScale) * Math.min(1, 0.06 * dt);
+
+    const homeX = STATE.isPlaying
+      ? (isMobile ? width * 0.16 : 190)
+      : (isMobile ? width * 0.24 : width * 0.26);
+    this.player.x += (homeX - this.player.x) * Math.min(1, (STATE.isPlaying ? 0.06 : 0.08) * dt);
+
+    if (!STATE.isPlaying) {
+      const idleY = height * 0.5 + Math.sin(time * 0.0011) * 14;
+      this.player.y += (idleY - this.player.y) * Math.min(1, 0.05 * dt);
+    }
+
+    // Shake decay
     if (this.shakeDecay > 0) {
       this.shakeOffsetX = (Math.random() - 0.5) * this.shakeDecay;
       this.shakeOffsetY = (Math.random() - 0.5) * this.shakeDecay;
@@ -881,150 +728,115 @@ export default class GameScene extends Phaser.Scene {
         this.shakeOffsetY = 0;
       }
     }
-    
-    // Clamping to screen boundaries
-    const minY = isMobile ? 120 : 150;
-    const maxY = height - 100;
-    const minX = isMobile ? 60 : 100;
-    const maxX = width - 100;
+
+    // Optional barrel impact warp decay
+    if (this.barrelFilter) {
+      if (this.barrelPulse > 0.001) {
+        this.barrelPulse *= Math.pow(0.86, dt);
+        this.barrelFilter.amount = 1.0 + Math.sin(time * 0.04) * this.barrelPulse;
+      } else {
+        this.barrelPulse = 0;
+        this.barrelFilter.amount = 1.0;
+      }
+    }
+
+    const minY = isMobile ? 125 : 155;
+    const maxY = height - (isMobile ? 120 : 115);
     this.player.y = Phaser.Math.Clamp(this.player.y, minY, maxY);
-    this.player.x = Phaser.Math.Clamp(this.player.x, minX, maxX);
+    this.player.x = Phaser.Math.Clamp(this.player.x, isMobile ? 60 : 95, width - 100);
 
-    // 2a. Smooth radius scaling based on health
-    const targetRadius = (isMobile ? 32 : 56) + (STATE.health / 100) * (isMobile ? 16 : 28);
-    this.player.radius += (targetRadius - this.player.radius) * 0.04 * (delta / 16.6);
+    // Smooth radius scaling based on health (always legible size even at low HP!)
+    const targetRadius = (isMobile ? 34 : 52) + (STATE.health / 100) * (isMobile ? 14 : 22);
+    this.player.radius += (targetRadius - this.player.radius) * Math.min(1, 0.05 * dt);
 
-    // 2d. Color temperature shift based on health
-    let targetRGB = { r: 46, g: 196, b: 182 }; // Neutral teal #2ec4b6
+    // Color temperature shift (ALWAYS high contrast against obsidian abyss!)
+    let targetRGB = { r: 46, g: 242, b: 214 }; // Stable bioluminescent cyan
     if (STATE.health > 65) {
-      targetRGB = { r: 245, g: 200, b: 66 }; // Thriving gold #f5c842
+      targetRGB = { r: 255, g: 196, b: 70 }; // Thriving liquid gold
     } else if (STATE.health < 35) {
-      targetRGB = { r: 55, g: 138, b: 221 }; // Struggling blue #378ADD
+      targetRGB = { r: 255, g: 77, b: 109 }; // High-visibility distress crimson-rose
     }
-    
-    if (!this.player.glowColorRGB) {
-      this.player.glowColorRGB = { r: 46, g: 196, b: 182 };
-    }
-    const lerpSpeed = 0.04 * (delta / 16.6);
+    const lerpSpeed = Math.min(1, 0.045 * dt);
     this.player.glowColorRGB.r += (targetRGB.r - this.player.glowColorRGB.r) * lerpSpeed;
     this.player.glowColorRGB.g += (targetRGB.g - this.player.glowColorRGB.g) * lerpSpeed;
     this.player.glowColorRGB.b += (targetRGB.b - this.player.glowColorRGB.b) * lerpSpeed;
-    this.player.glowHex = (Math.round(this.player.glowColorRGB.r) << 16) + 
-                          (Math.round(this.player.glowColorRGB.g) << 8) + 
-                          Math.round(this.player.glowColorRGB.b);
-                          
-    // 2c. Secondary organelle tracking
-    if (STATE.repro > 50) {
-      this.player.reproOrganelleAlpha = Math.min(1.0, (this.player.reproOrganelleAlpha || 0) + 0.05 * (delta / 16.6));
-    } else {
-      this.player.reproOrganelleAlpha = Math.max(0, (this.player.reproOrganelleAlpha || 0) - 0.05 * (delta / 16.6));
-    }
+    this.player.glowHex =
+      (Math.round(this.player.glowColorRGB.r) << 16) +
+      (Math.round(this.player.glowColorRGB.g) << 8) +
+      Math.round(this.player.glowColorRGB.b);
 
-    // Update ring pulse
+    // Ring pulse
     if (this.ringPulseAlpha > 0) {
-      this.ringPulseScale += 0.04 * (delta / 16.6);
-      this.ringPulseAlpha -= 0.025 * (delta / 16.6);
+      this.ringPulseScale += 0.042 * dt;
+      this.ringPulseAlpha = Math.max(0, this.ringPulseAlpha - 0.024 * dt);
     }
 
-    // Update time-based milestones
+    // Time-based milestones
     if (STATE.isPlaying && STATE.sessionStartTime > 0) {
       const elapsedSec = (Date.now() - STATE.sessionStartTime) / 1000;
       if (elapsedSec >= 30 && !STATE.milestone30) {
         STATE.milestone30 = true;
-        triggerMilestoneFlash("ADAPTING");
+        triggerMilestoneFlash('ADAPTING');
       }
       if (elapsedSec >= 60 && !STATE.milestone60) {
         STATE.milestone60 = true;
-        triggerMilestoneFlash("ENDURING");
+        triggerMilestoneFlash('ENDURING');
       }
       if (elapsedSec >= 90 && !STATE.milestone90) {
         STATE.milestone90 = true;
-        triggerMilestoneFlash("THRIVING");
+        triggerMilestoneFlash('THRIVING');
       }
     }
 
-    // 2e. Record motion trail ghosts
+    // Subtle motion trail ghosts
     if (!this.player.ghosts) this.player.ghosts = [];
-    this.player.ghosts.unshift({
-      x: this.player.x,
-      y: this.player.y,
-      radius: this.player.radius,
-      massScale: this.player.massScale
-    });
-    if (this.player.ghosts.length > 6) {
-      this.player.ghosts.pop();
+    this.player.ghosts.unshift({ x: this.player.x, y: this.player.y });
+    if (this.player.ghosts.length > 5) this.player.ghosts.pop();
+
+    // Threat camera shake
+    if (STATE.isThreatWarning && Math.random() < 0.07) {
+      this.cameras.main.shake(90, 0.0018);
     }
 
-    // Threat environmental camera shake
-    if (STATE.isThreatWarning && Math.random() < 0.08) {
-      this.cameras.main.shake(100, 0.0018);
-    }
+    // Apply micro shake offset smoothly via camera scroll
+    this.cameras.main.scrollX = this.shakeOffsetX;
+    this.cameras.main.scrollY = this.shakeOffsetY;
 
-    // Elastic Camera Viewport Scaling (based on mass scale)
-    const targetZoom = Phaser.Math.Clamp(
-      1.0 / (this.player.massScale || 1.0),
-      CONFIG.minCameraZoom,
-      CONFIG.maxCameraZoom
-    );
-    this.cameraZoom += (targetZoom - this.cameraZoom) * 0.03 * dt;
-    this.cameras.main.setZoom(this.cameraZoom);
-    
-    // Elastic camera scroll tracking centered on player (with shake offset)
-    const playerOffset = isMobile ? width * 0.16 : 180;
-    const scrollTargetX = this.player.x - playerOffset / this.cameraZoom + this.shakeOffsetX;
-    const scrollTargetY = this.player.y - height / (2 * this.cameraZoom) + this.shakeOffsetY;
-    this.cameras.main.scrollX += (scrollTargetX - this.cameras.main.scrollX) * 0.05 * dt;
-    this.cameras.main.scrollY += (scrollTargetY - this.cameras.main.scrollY) * 0.05 * dt;
+    // Grazing & collision check on closest/chosen path
+    if (STATE.isPlaying && STATE.paths && STATE.paths.length > 0) {
+      let closestPathIdx = 1;
+      let minDist = Infinity;
+      STATE.paths.forEach((p, idx) => {
+        const d = Math.abs(this.player.y - p.endY);
+        if (d < minDist) {
+          minDist = d;
+          closestPathIdx = idx;
+        }
+      });
 
-    // Grazing and Obstacle collision check during continuous physics path simulation
-    if (STATE.isPlaying && STATE.paths) {
-      // Find closest path index to player's current Y position
-      let closestPathIdx = 1; // Default to middle path
-      if (STATE.paths.length >= 3) {
-        let minDist = Infinity;
-        STATE.paths.forEach((p, idx) => {
-          const d = Math.abs(this.player.y - p.endY);
-          if (d < minDist) {
-            minDist = d;
-            closestPathIdx = idx;
-          }
-        });
-      }
-
-      STATE.paths.forEach(p => {
-        // Isolate collision check: only check for the active path to prevent large cell size overlap hits
+      STATE.paths.forEach((p) => {
         if (STATE.isTransitioning) {
           if (p.index !== STATE.chosenPathIndex) return;
         } else {
           if (p.index !== closestPathIdx) return;
         }
 
-        p.particles.forEach(nut => {
+        p.particles.forEach((nut) => {
           if (nut.consumed) return;
-          
-          let nutPt = this.getBezierPoint(p, nut.t);
+          const nutPt = this.getBezierPoint(p, nut.t);
           if (p.quality === 'worst') {
-            const indexFactor = Math.floor(nut.t * 80);
             const factor = Math.sin(nut.t * Math.PI);
-            const noiseY = Math.sin(time * 0.018 + indexFactor * 0.6) * 7.5 * factor;
-            const noiseX = Math.cos(time * 0.014 + indexFactor * 0.45) * 3.5 * factor;
-            nutPt.x += noiseX;
-            nutPt.y += noiseY;
+            nutPt.y += Math.sin(time * 0.015 + nut.t * 48) * 6.5 * factor;
           }
-          
+
           const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, nutPt.x, nutPt.y);
-          const baseRad = this.player.radius * (STATE.isPlaying ? 1.0 : 3.0);
-          
-          if (dist < baseRad * 0.65) {
+          if (dist < this.player.radius * 0.78) {
             nut.consumed = true;
             if (p.quality === 'best') {
               audio.playGrazingEat();
-              
-              // Kinetic Mechanics: Mass increases logarithmically
-              this.player.mass += 0.28;
+              this.player.mass += 0.25;
               STATE.repro = Math.min(100, STATE.repro + 8);
               this.spawnChoiceSplash(nutPt.x, nutPt.y, 'best');
-              this.spawnBestPathBurst(this.player.x, this.player.y);
               this.spawnNutrientAbsorptionTrail();
             } else if (p.quality === 'worst') {
               if (!isImmune) {
@@ -1032,23 +844,16 @@ export default class GameScene extends Phaser.Scene {
                 STATE.health = Math.max(5, STATE.health - 15);
                 this.spawnChoiceSplash(nutPt.x, nutPt.y, 'worst');
                 STATE_CONTROLLER.checkDDAEffects();
-                
-                // Vector-based Screen Shake Matrix oncontact
-                const impactAngle = Math.atan2(this.player.y - nutPt.y, this.player.x - nutPt.x);
-                this.shakeOffsetX = Math.cos(impactAngle) * 25;
-                this.shakeOffsetY = Math.sin(impactAngle) * 25;
-                this.shakeDecay = 18;
-                
-                // Trigger screen vignette alert
-                document.documentElement.style.setProperty('--vignette-scale', '35%');
-                document.documentElement.style.setProperty('--vignette-opacity', '0.90');
-                setTimeout(() => {
-                  STATE_CONTROLLER.checkDDAEffects();
-                }, 400);
+                this.shakeDecay = 16;
+                this.barrelPulse = 0.095;
+                document.documentElement.style.setProperty('--vignette-scale', '68%');
+                document.documentElement.style.setProperty('--vignette-opacity', '0.52');
+                document.documentElement.style.setProperty('--vignette-color', '36, 4, 10');
+                setTimeout(() => STATE_CONTROLLER.checkDDAEffects(), 380);
               }
-            } else if (p.quality === 'ok') {
+            } else {
               audio.playGrazingEat();
-              this.player.mass += 0.12;
+              this.player.mass += 0.10;
               STATE.repro = Math.min(100, STATE.repro + 4);
               this.spawnChoiceSplash(nutPt.x, nutPt.y, 'ok');
             }
@@ -1057,560 +862,261 @@ export default class GameScene extends Phaser.Scene {
         });
       });
     }
-    
-    if (this.player.rippleTime > 0) {
-      this.player.rippleTime -= delta;
-      if (this.player.rippleTime < 0) this.player.rippleTime = 0;
-    }
 
-    this.absorptionParticles.forEach(p => {
-      p.endX = this.player.x;
-      p.endY = this.player.y;
-      p.update(delta);
-    });
-    this.absorptionParticles = this.absorptionParticles.filter(p => p.time < p.duration);
-
-    this.player.massScale = 0.95 + (STATE.repro / 100) * 0.35;
-    this.membranePoints.forEach(pt => pt.update(this.player.massScale, delta));
-    
-    // Update swimming flagella tail
-    this.player.tail.unshift({ x: this.player.x, y: this.player.y });
-    if (this.player.tail.length > 25) {
-      this.player.tail.pop();
-    }
-    
-    // Update ambient currents and macroStructures
-    this.currents.forEach(c => c.update(width, height, STATE.currentSpeed * 0.8, delta));
-    this.macroStructures.forEach(m => m.update(STATE.currentSpeed * 0.8, delta));
-    
-    // Update space stars (drifting left with parallax)
-    if (STATE.isPlaying && this.spaceStars) {
-      this.spaceStars.forEach(s => {
-        const speedMultiplier = STATE.currentSpeed * 0.4;
-        s.x -= (0.15 + (1 / s.z) * 0.25) * speedMultiplier * (delta / 16.6);
-        if (s.x < -10) {
-          s.x = width + 10;
-          s.y = Math.random() * height;
-        }
-      });
-    }
-    
-    // Update choice splash particles
-    this.particles.forEach(p => p.update(delta));
-    this.particles = this.particles.filter(p => p.life > 0);
-    
-    // Random Spore Spawning Loop (Variable Reward Spawning Loop)
+    // Random Spore Spawning Loop
     if (STATE.isPlaying) {
       if (time - this.lastSporeSpawnTime > CONFIG.sporeMutationInterval) {
         this.lastSporeSpawnTime = time;
-        const qualities = ['best', 'ok', 'worst'];
         const chosenPathIdx = Math.floor(Math.random() * 3);
-        const path = STATE.paths[chosenPathIdx];
-        if (path) {
-          // Mutagens spawn at target distance
+        if (STATE.paths[chosenPathIdx]) {
           this.spores.push({
-            t: 0.9,
+            t: 0.92,
             pathIndex: chosenPathIdx,
             type: Math.random() > 0.5 ? 'speed' : 'immune',
             consumed: false
           });
         }
       }
-      
-      // Update and collect spores
-      this.spores.forEach(spore => {
-        spore.t -= 0.001 * STATE.currentSpeed * dt;
+
+      this.spores.forEach((spore) => {
+        spore.t -= 0.0011 * STATE.currentSpeed * dt;
         if (spore.t <= 0) spore.consumed = true;
-        
-        if (!spore.consumed) {
-          const path = STATE.paths[spore.pathIndex];
-          if (path) {
-            const pt = this.getBezierPoint(path, spore.t);
-            const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, pt.x, pt.y);
-            const baseRad = this.player.radius * (STATE.isPlaying ? 1.0 : 3.0);
-            
-            if (dist < baseRad * 0.7) {
-              spore.consumed = true;
-              STATE.activeMutation = spore.type;
-              STATE.mutationExpiration = Date.now() + CONFIG.sporeMutationDuration;
-              audio.playSelect('best');
-              spawnFloatingTextHTML(spore.type === 'speed' ? "MUTATION: SPEED 2X" : "MUTATION: ACID IMMUNITY", this.player.x, this.player.y - baseRad - 20);
+        if (!spore.consumed && STATE.paths[spore.pathIndex]) {
+          const pt = this.getBezierPoint(STATE.paths[spore.pathIndex], spore.t);
+          const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, pt.x, pt.y);
+          if (dist < this.player.radius * 0.85) {
+            spore.consumed = true;
+            STATE.activeMutation = spore.type;
+            STATE.mutationExpiration = Date.now() + CONFIG.sporeMutationDuration;
+            audio.playSelect('best');
+            this.emitSplash(pt.x, pt.y, spore.type === 'speed' ? 0x00f5ff : 0xc084fc, 22, true);
+            if (window.spawnFloatingTextHTML) {
+              window.spawnFloatingTextHTML(
+                spore.type === 'speed' ? 'MUTATION: SPEED 2X' : 'MUTATION: ACID IMMUNITY',
+                this.player.x,
+                this.player.y - this.player.radius - 26
+              );
             }
           }
         }
       });
-      this.spores = this.spores.filter(s => !s.consumed);
+      this.spores = this.spores.filter((s) => !s.consumed);
     }
 
-    // Update path nutrient positions
+    // Update nutrients scrolling along paths
+    let trT = 0;
+    if (STATE.isTransitioning && STATE.transitionStart) {
+      trT = Math.min(1.0, (Date.now() - STATE.transitionStart) / 450);
+    }
+
     if (STATE.isPlaying && STATE.paths && STATE.paths.length > 0) {
-      STATE.paths.forEach(p => {
-        p.particles.forEach(nut => {
-          nut.t -= 0.00075 * STATE.currentSpeed * (delta / 16.6);
+      STATE.paths.forEach((p) => {
+        p.particles.forEach((nut) => {
+          nut.t -= 0.00078 * STATE.currentSpeed * dt;
           if (nut.t < 0) {
             nut.t = 1.0;
-            nut.consumed = false; // Reset consumed state so nutrients keep flowing
+            nut.consumed = false;
           }
         });
       });
     }
-    
-    // Adjust current speed toward target
-    STATE.currentSpeed += (STATE.targetSpeed - STATE.currentSpeed) * 0.08 * (delta / 16.6);
-    
-    // 2. Render background macroStructures and deep currents (z > 1.2)
-    this.macroStructures.forEach(m => m.draw(this.graphics));
-    this.currents.forEach(c => {
-      if (c.z > 1.2) {
-        c.draw(this.graphics);
-      }
+
+    STATE.currentSpeed += (STATE.targetSpeed - STATE.currentSpeed) * Math.min(1, 0.08 * dt);
+
+    // Update membrane spring points & absorption trails
+    this.player.massScale = 0.96 + (STATE.repro / 100) * 0.28;
+    this.membranePoints.forEach((pt) => pt.update(this.player.massScale, delta, time));
+
+    if (this.player.rippleTime > 0) {
+      this.player.rippleTime = Math.max(0, this.player.rippleTime - delta);
+    }
+
+    this.absorptionParticles.forEach((p) => {
+      p.endX = this.player.x;
+      p.endY = this.player.y;
+      p.update(delta);
     });
-    
-    // 3. Render paths and nutrients
+    this.absorptionParticles = this.absorptionParticles.filter((p) => p.time < p.duration);
+
+    // 2. Render flowing Bezier current ribbons
+    this.drawStreamRibbons(time, trT);
+
+    // 3. Render Nano Banana entity & spore sprites from reusable pool
+    this.hideSpritePools();
     if (STATE.isPlaying && STATE.paths && STATE.paths.length > 0) {
-      let trT = 0;
-      if (STATE.isTransitioning && STATE.transitionStart) {
-        const elapsed = Date.now() - STATE.transitionStart;
-        trT = Math.min(1.0, elapsed / 450);
-      }
+      let poolIdx = 0;
+      const hoveredIdx = STATE.hoveredPathIndex;
 
-      STATE.paths.forEach(p => {
+      STATE.paths.forEach((p, pathIdx) => {
         const shiftX = trT * (p.endX - this.player.x);
-        const steps = 80;
-        
-        // Pathway lines removed to let the flow of nutrients guide navigation
-        
-        // Draw spiked organic proteins floating backward along paths
-        p.particles.forEach(nut => {
-          if (nut.consumed) return;
-          let pt = this.getBezierPoint(p, nut.t, shiftX);
-          // Incorporate jagged offsets for red stream
+        const pal = QUALITY_PALETTE[p.quality] || QUALITY_PALETTE.ok;
+        const isHovered = hoveredIdx === pathIdx;
+        const isDimmed = hoveredIdx !== null && hoveredIdx !== pathIdx;
+
+        p.particles.forEach((nut) => {
+          if (nut.consumed || poolIdx >= this.entityPool.length) return;
+          const pt = this.getBezierPoint(p, nut.t, shiftX);
           if (p.quality === 'worst') {
-            const indexFactor = Math.floor(nut.t * steps);
             const factor = Math.sin(nut.t * Math.PI);
-            const noiseY = Math.sin(time * 0.018 + indexFactor * 0.6) * 7.5 * factor;
-            const noiseX = Math.cos(time * 0.014 + indexFactor * 0.45) * 3.5 * factor;
-            pt.x += noiseX;
-            pt.y += noiseY;
+            pt.y += Math.sin(time * 0.014 + nut.t * 48) * 6.5 * factor;
+            pt.x += Math.cos(time * 0.011 + nut.t * 36) * 2.5 * factor;
           }
 
-          const pulse = Math.sin(time * 0.005 + nut.pulseOffset) * 1.5;
-          const rot = time * nut.rotSpeed * 0.08;
-          const radBase = nut.size + pulse;
-          
-          const drawSpikePath = (scale) => {
-            const drawQuadraticSegment = (x0, y0, cx, cy, x1, y1) => {
-              const segments = 6;
-              for (let step = 1; step <= segments; step++) {
-                const t = step / segments;
-                const mt = 1 - t;
-                const tx = mt * mt * x0 + 2 * mt * t * cx + t * t * x1;
-                const ty = mt * mt * y0 + 2 * mt * t * cy + t * t * y1;
-                this.graphics.lineTo(tx, ty);
-              }
-            };
+          const fadeAlpha = Math.min(1.0, nut.t * 3.2) * Math.min(1.0, (1.0 - nut.t) * 3.2);
+          const visAlpha = fadeAlpha * (isDimmed ? 0.58 : 1.0);
+          const pulse = 1.0 + Math.sin(time * 0.0045 + nut.pulseOffset) * 0.1;
+          const hoverBoost = isHovered ? 1.24 : 1.0;
 
-            this.graphics.beginPath();
-            const angleStep = (Math.PI * 2) / nut.spikes;
-            
-            const startAngle = rot;
-            const startR = radBase * (1.0 + nut.spikeHeights[0] * 0.6) * scale;
-            const startX = pt.x + Math.cos(startAngle) * startR;
-            const startY = pt.y + Math.sin(startAngle) * startR;
-            this.graphics.moveTo(startX, startY);
-            
-            let lastX = startX;
-            let lastY = startY;
-            
-            for (let k = 1; k < nut.spikes; k++) {
-              const angle = k * angleStep + rot;
-              const r = radBase * (1.0 + nut.spikeHeights[k] * 0.6) * scale;
-              const px = pt.x + Math.cos(angle) * r;
-              const py = pt.y + Math.sin(angle) * r;
-              
-              const prevAngle = (k - 0.5) * angleStep + rot;
-              const socketRad = radBase * 0.45 * scale;
-              const cx = pt.x + Math.cos(prevAngle) * socketRad;
-              const cy = pt.y + Math.sin(prevAngle) * socketRad;
-              
-              drawQuadraticSegment(lastX, lastY, cx, cy, px, py);
-              lastX = px;
-              lastY = py;
-            }
-            
-            const prevAngle = (nut.spikes - 0.5) * angleStep + rot;
-            const socketRad = radBase * 0.45 * scale;
-            const cx = pt.x + Math.cos(prevAngle) * socketRad;
-            const cy = pt.y + Math.sin(prevAngle) * socketRad;
-            drawQuadraticSegment(lastX, lastY, cx, cy, startX, startY);
-            this.graphics.closePath();
-          };
-          
-          const fadeAlpha = Math.min(1.0, nut.t * 3) * Math.min(1.0, (1 - nut.t) * 3);
-          
-          let nutRGB = 0xf2f2f2;
-          if (p.quality === 'best') nutRGB = 0x2ecc71;
-          if (p.quality === 'worst') nutRGB = 0xe74c3c;
-          
-          if (STATE.isThreatWarning) {
-            if (p.quality === 'worst') nutRGB = 0xe74c3c;
-            else if (p.quality === 'best') nutRGB = 0x2ecc71;
-            else nutRGB = 0x646464;
-          }
-          
-          drawSpikePath(1.0);
-          this.graphics.fillStyle(nutRGB, fadeAlpha);
-          this.graphics.fillPath();
-          
-          // Render beautiful soft glow shell matching quality
-          const glowColor = (p.quality === 'best') ? 0x2ecc71 : 
-                            (p.quality === 'worst') ? 0xe74c3c : 0xffffff;
-          drawSpikePath(2.2);
-          this.graphics.fillStyle(glowColor, fadeAlpha * 0.15);
-          this.graphics.fillPath();
+          const slot = this.entityPool[poolIdx++];
+          slot.sprite.setTexture(pal.tex);
+          slot.sprite.setPosition(pt.x, pt.y);
+          slot.sprite.setScale(nut.scaleBase * pulse * hoverBoost * (isMobile ? 0.78 : 1.0));
+          slot.sprite.setRotation(nut.rotOffset + time * nut.rotSpeed);
+          slot.sprite.setAlpha(Math.min(1, visAlpha));
+          slot.sprite.setVisible(true);
+
+          slot.glow.setPosition(pt.x, pt.y);
+          slot.glow.setTint(pal.glow);
+          slot.glow.setScale((isHovered ? 0.44 : 0.30) * pulse * (isMobile ? 0.8 : 1.0));
+          slot.glow.setAlpha(Math.min(0.62, (isHovered ? 0.46 : 0.28) * visAlpha));
+          slot.glow.setVisible(true);
         });
       });
+
+      // Render active Nano Banana mutagen spores
+      this.spores.forEach((spore, idx) => {
+        if (idx >= this.sporePool.length || !STATE.paths[spore.pathIndex]) return;
+        const pt = this.getBezierPoint(STATE.paths[spore.pathIndex], spore.t, trT * (STATE.paths[spore.pathIndex].endX - this.player.x));
+        const slot = this.sporePool[idx];
+        const isSpd = spore.type === 'speed';
+        const pulse = 1.0 + Math.sin(time * 0.007 + idx) * 0.14;
+
+        slot.sprite.setTexture(isSpd ? 'spore-speed' : 'spore-immune');
+        slot.sprite.setPosition(pt.x, pt.y);
+        slot.sprite.setScale((isMobile ? 0.22 : 0.28) * pulse);
+        slot.sprite.setRotation(time * 0.0012);
+        slot.sprite.setAlpha(0.96);
+        slot.sprite.setVisible(true);
+
+        slot.glow.setPosition(pt.x, pt.y);
+        slot.glow.setTint(isSpd ? 0x00f5ff : 0xc084fc);
+        slot.glow.setScale((isMobile ? 0.48 : 0.62) * pulse);
+        slot.glow.setAlpha(0.45);
+        slot.glow.setVisible(true);
+      });
     }
-    
-    // 4. Render choice splash particles
-    this.particles.forEach(p => p.draw(this.graphics));
-    
-    this.absorptionParticles.forEach(p => {
-      if (p.time >= 0) p.draw(this.graphics);
+
+    // 4. Render curved absorption trails
+    this.absorptionParticles.forEach((p) => {
+      if (p.time < 0) return;
+      const a = 0.85 * (1.0 - (p.time / p.duration) * 0.4);
+      this.overlayGraphics.fillStyle(p.color, a * 0.35);
+      this.overlayGraphics.fillCircle(p.x, p.y, 5.5);
+      this.overlayGraphics.fillStyle(0xffffff, a);
+      this.overlayGraphics.fillCircle(p.x, p.y, 2.2);
     });
-    
-    // 5. Draw Player Flagella Tail - multiple thin, wavy, bright white threads
-    const sizeScale = STATE.isPlaying ? 1.0 : 3.0;
-    const hueBase = (time * 0.015) % 360;
-    
-    if (this.player.tail.length > 5) {
-      const tailCount = 4;
-      for (let tNum = 0; tNum < tailCount; tNum++) {
-        this.graphics.beginPath();
-        this.graphics.moveTo(this.player.tail[0].x, this.player.tail[0].y);
-        
-        const phaseOffset = tNum * (Math.PI / 2);
-        const amp = (5 + tNum * 2.5) * sizeScale;
-        const width = (1.5 - tNum * 0.25) * sizeScale;
-        const opacity = 0.75 - tNum * 0.12;
-        
-        for (let i = 1; i < this.player.tail.length; i++) {
-          const t = this.player.tail[i];
-          const wave = Math.sin(time * 0.012 - i * 0.35 + phaseOffset) * (amp * (1 - i / this.player.tail.length));
-          const emergeOffset = (tNum - 1.5) * 4 * (1 - i / this.player.tail.length) * sizeScale;
-          this.graphics.lineTo(t.x - i * 5 * sizeScale, t.y + wave + emergeOffset);
-        }
-        
-        if (tNum === 0) {
-          this.graphics.lineStyle(width * 3.5, 0xffffff, opacity * 0.22);
-          this.graphics.strokePath();
-        }
-        
-        this.graphics.lineStyle(width, 0xffffff, opacity);
-        this.graphics.strokePath();
-      }
-    }
-    
-    // 6. Draw cell membrane layers - glowing white theme
-    const swimCycle = Math.sin(time * 0.012);
-    const swimSquash = 1.0 + swimCycle * 0.05; // squash-and-stretch on X/Y axis
-    
+
+    // 5. Render hero living cell with shared dark-field renderer + additive glow sprite
+    const sizeScale = this.showcaseScale * this.player.massScale;
     let rippleOffset = 0;
     let rippleAlphaAdd = 0;
     if (this.player.rippleTime > 0) {
-      const t = 1.0 - (this.player.rippleTime / this.player.rippleDuration);
-      rippleOffset = 8 * Math.sin(t * Math.PI);
-      rippleAlphaAdd = 0.4 * Math.sin(t * Math.PI);
+      const t = 1.0 - this.player.rippleTime / this.player.rippleDuration;
+      rippleOffset = 9 * Math.sin(t * Math.PI);
+      rippleAlphaAdd = 0.35 * Math.sin(t * Math.PI);
     }
-    
-    const baseRad = (this.player.radius + rippleOffset) * this.player.massScale * sizeScale;
-    
-    const drawMembrane = (px, py, scale, color, alpha) => {
-      this.graphics.fillStyle(color, Math.min(1.0, alpha + rippleAlphaAdd));
-      this.graphics.beginPath();
-      const startOffset = this.membranePoints[0].offset * sizeScale;
-      const startAngle = this.membranePoints[0].angle;
-      const sx = px + (baseRad + startOffset) * Math.cos(startAngle) * scale * swimSquash;
-      const sy = py + (baseRad + startOffset) * Math.sin(startAngle) * scale * (2.0 - swimSquash);
-      this.graphics.moveTo(sx, sy);
-      
-      for (let i = 1; i < this.membranePoints.length; i++) {
-        const pt = this.membranePoints[i];
-        const gx = px + (baseRad + pt.offset * sizeScale) * Math.cos(pt.angle) * scale * swimSquash;
-        const gy = py + (baseRad + pt.offset * sizeScale) * Math.sin(pt.angle) * scale * (2.0 - swimSquash);
-        this.graphics.lineTo(gx, gy);
-      }
-      this.graphics.closePath();
-      this.graphics.fillPath();
-    };
-    
-    const strokeMembrane = (px, py, lineWidth, color, alpha) => {
-      this.graphics.lineStyle(lineWidth, color, Math.min(1.0, alpha + rippleAlphaAdd));
-      this.graphics.beginPath();
-      const startOffset = this.membranePoints[0].offset * sizeScale;
-      const startAngle = this.membranePoints[0].angle;
-      const sx = px + (baseRad + startOffset) * Math.cos(startAngle) * swimSquash;
-      const sy = py + (baseRad + startOffset) * Math.sin(startAngle) * (2.0 - swimSquash);
-      this.graphics.moveTo(sx, sy);
-      
-      for (let i = 1; i < this.membranePoints.length; i++) {
-        const pt = this.membranePoints[i];
-        const gx = px + (baseRad + pt.offset * sizeScale) * Math.cos(pt.angle) * swimSquash;
-        const gy = py + (baseRad + pt.offset * sizeScale) * Math.sin(pt.angle) * (2.0 - swimSquash);
-        this.graphics.lineTo(gx, gy);
-      }
-      this.graphics.closePath();
-      this.graphics.strokePath();
-    };
 
-    // 2e. Draw ghost motion trails
-    if (this.player.ghosts) {
-      this.player.ghosts.forEach((ghost, idx) => {
-        const ageOpacity = (1 - idx / 6) * 0.12;
-        const gGlowHex = this.player.glowHex || 0x2ec4b6;
-        strokeMembrane(ghost.x, ghost.y, 10 * sizeScale, gGlowHex, ageOpacity * 0.35);
-        strokeMembrane(ghost.x, ghost.y, 2.5 * sizeScale, gGlowHex, ageOpacity * 0.98);
-        
-        this.graphics.beginPath();
-        drawGlowCircle(
-          this.graphics,
-          ghost.x - 2,
-          ghost.y,
-          5 * ghost.massScale * sizeScale,
-          { r: 255, g: 255, b: 255, a: ageOpacity },
-          { r: 138, g: 43, b: 226, a: 0.0 },
-          4
-        );
+    const baseRad = (this.player.radius + rippleOffset) * sizeScale;
+    const isDistress = STATE.isPlaying && STATE.health <= 32;
+
+    if (this.playerGlowSprite) {
+      this.playerGlowSprite.setPosition(this.player.x, this.player.y);
+      this.playerGlowSprite.setTint(this.player.glowHex);
+      this.playerGlowSprite.setScale((baseRad * 4.5) / 256);
+      this.playerGlowSprite.setAlpha(isDistress ? 0.28 + Math.sin(time * 0.012) * 0.14 : 0.32);
+    }
+
+    // Subtle motion wake ghosts
+    if (STATE.isPlaying && this.player.ghosts.length > 2 && Math.abs(this.player.vy) > 0.6) {
+      this.player.ghosts.slice(1).forEach((g, idx) => {
+        this.graphics.fillStyle(this.player.glowHex, (1 - idx / 5) * 0.06);
+        this.graphics.fillCircle(g.x - idx * 5, g.y, baseRad * 0.65);
       });
     }
 
-    // Render faint ghost preview cell 60px ahead when reproduction > 75%
-    if (STATE.repro > 75) {
-      const ghostX = this.player.x + 60 * sizeScale;
-      const ghostY = this.player.y;
-      const previewWiggle = Math.sin(time * 0.015) * 2;
-      const previewGlowHex = this.player.glowHex || 0x2ec4b6;
-      strokeMembrane(ghostX, ghostY + previewWiggle, 15 * sizeScale, previewGlowHex, 0.12);
-      drawMembrane(ghostX, ghostY + previewWiggle, 0.9, 0xffffff, 0.05);
-      strokeMembrane(ghostX, ghostY + previewWiggle, 1.5 * sizeScale, previewGlowHex, 0.35);
-      
-      const previewNRad = ((this.scale.width <= 768 ? 4 : 8) + (STATE.survival / 100) * (this.scale.width <= 768 ? 4 : 8)) * this.player.massScale * sizeScale;
-      this.graphics.fillStyle(0xffffff, 0.25);
-      this.graphics.fillCircle(ghostX - 2, ghostY + previewWiggle, previewNRad * 0.7);
-    }
-
-    // 1d. Speed lines at high velocity
-    const cellSpeed = STATE.currentSpeed * 30;
-    if (cellSpeed > 140) {
-      const numStreaks = 6 + Math.floor(Math.random() * 3);
-      const glowColor = this.player.glowHex || 0x00ffdc;
-      for (let i = 0; i < numStreaks; i++) {
-        const yOffset = (Math.random() - 0.5) * baseRad * 1.5;
-        const length = (cellSpeed * 0.4) + Math.random() * 30;
-        const opacity = 0.15 + Math.random() * 0.1;
-        const thickness = 0.5 + Math.random() * 0.5;
-        
-        this.graphics.lineStyle(thickness, glowColor, opacity);
-        this.graphics.beginPath();
-        this.graphics.moveTo(this.player.x - baseRad * 0.8, this.player.y + yOffset);
-        this.graphics.lineTo(this.player.x - baseRad * 0.8 - length, this.player.y + yOffset);
-        this.graphics.strokePath();
-      }
-    }
-    
-    const glowHex = this.player.glowHex || 0x2ec4b6;
-    
-    // Draw thick organic glowing white/colored aura rings
-    strokeMembrane(this.player.x, this.player.y, 40 * sizeScale, glowHex, 0.08);
-    strokeMembrane(this.player.x, this.player.y, 24 * sizeScale, glowHex, 0.16);
-    strokeMembrane(this.player.x, this.player.y, 10 * sizeScale, glowHex, 0.35);
-
-    // Draw expanding ring pulse if active
+    // Expanding milestone / streak pulse ring
     if (this.ringPulseAlpha > 0) {
-      this.graphics.lineStyle(4 * sizeScale, glowHex, this.ringPulseAlpha);
-      this.graphics.strokeCircle(this.player.x, this.player.y, baseRad * (1.0 + this.ringPulseScale));
-      
-      this.graphics.lineStyle(1.5 * sizeScale, 0xffffff, this.ringPulseAlpha * 0.5);
-      this.graphics.strokeCircle(this.player.x, this.player.y, baseRad * (1.0 + this.ringPulseScale) + 6);
+      this.overlayGraphics.lineStyle(5, this.player.glowHex, this.ringPulseAlpha * 0.35);
+      this.overlayGraphics.strokeCircle(this.player.x, this.player.y, baseRad * (1.0 + this.ringPulseScale));
+      this.overlayGraphics.lineStyle(1.6, 0xfff3d1, this.ringPulseAlpha * 0.8);
+      this.overlayGraphics.strokeCircle(this.player.x, this.player.y, baseRad * (1.0 + this.ringPulseScale));
     }
-    
-    // Multi-layered concentric shades of white/grey inside cell membrane
-    drawMembrane(this.player.x, this.player.y, 1.00, 0x050508, 0.95);
 
-    // 3D spherical shadow (dark crescent on bottom-right of the cell to simulate depth)
-    this.graphics.fillStyle(0x020308, 0.60);
-    this.graphics.beginPath();
-    this.graphics.fillCircle(this.player.x + baseRad * 0.12, this.player.y + baseRad * 0.12, baseRad * 0.95);
-    
-    drawMembrane(this.player.x, this.player.y, 0.92, 0xffffff, 0.08);
-    drawMembrane(this.player.x, this.player.y, 0.65, 0xffffff, 0.22);
-    drawMembrane(this.player.x, this.player.y, 0.20, 0xffffff, 0.65);
-    drawMembrane(this.player.x, this.player.y, 0.08, 0xffffff, 0.95);
-    
-    // Sharp cell outline
-    strokeMembrane(this.player.x, this.player.y, 2.5 * sizeScale, glowHex, 0.98);
-    
-    // 7. Draw Specular Shine (Primary upper-left highlight)
-    this.graphics.beginPath();
-    this.graphics.fillStyle(0xffffff, 0.48);
-    this.graphics.fillCircle(
-      this.player.x - baseRad * 0.35,
-      this.player.y - baseRad * 0.35,
-      baseRad * 0.18
-    );
-    // Secondary softer inner reflection (glowHex tint for organic color depth)
-    this.graphics.beginPath();
-    this.graphics.fillStyle(glowHex, 0.18);
-    this.graphics.fillCircle(
-      this.player.x + baseRad * 0.25,
-      this.player.y + baseRad * 0.25,
-      baseRad * 0.32
-    );
-
-    // 8. Draw Organelles
-    const cycleTime = time * 0.002;
-    const organelle1Hex = Phaser.Display.Color.HSLToColor(((hueBase + 60) % 360) / 360, 1.0, 0.65).color;
-    const organelle2Hex = Phaser.Display.Color.HSLToColor(((hueBase + 180) % 360) / 360, 1.0, 0.6).color;
-    
-    this.graphics.fillStyle(organelle1Hex, 0.85);
-    this.graphics.fillCircle(
-      this.player.x + Math.sin(cycleTime) * (baseRad * 0.35),
-      this.player.y + Math.cos(cycleTime) * (baseRad * 0.35) - baseRad * 0.1,
-      3.5 * this.player.massScale * sizeScale
-    );
-    
-    this.graphics.fillStyle(organelle2Hex, 0.8);
-    this.graphics.fillCircle(
-      this.player.x + Math.cos(cycleTime * 1.35) * (baseRad * 0.38),
-      this.player.y + Math.sin(cycleTime * 1.35) * (baseRad * 0.38) + baseRad * 0.1,
-      2.8 * this.player.massScale * sizeScale
-    );
-
-    // 2c. Secondary organelle (appears at repro > 50%)
-    if (this.player.reproOrganelleAlpha > 0) {
-      const pulseSec = Math.sin(time * 0.0035 + 2.5) * 1.0;
-      const secRad = (isMobile ? 2.5 : 4.5) * (1.0 + pulseSec * 0.15) * sizeScale;
-      const offsetX = (isMobile ? 5 : 15) * sizeScale;
-      const offsetY = (isMobile ? -4 : -12) * sizeScale;
-      this.graphics.fillStyle(0xa78bfa, this.player.reproOrganelleAlpha * 0.85);
-      this.graphics.fillCircle(this.player.x + offsetX, this.player.y + offsetY, secRad);
-    }
-    
-    // Draw Spore Mutagens
-    this.spores.forEach(spore => {
-      const path = STATE.paths[spore.pathIndex];
-      if (path) {
-        const pt = this.getBezierPoint(path, spore.t);
-        const radius = (isMobile ? 10 : 15) * sizeScale;
-        const color = spore.type === 'speed' ? 0x00ffdc : 0xa78bfa;
-        
-        // Glow
-        this.graphics.lineStyle(3, color, 0.45 * Math.sin(time * 0.01));
-        this.graphics.strokeCircle(pt.x, pt.y, radius * (1.0 + Math.sin(time * 0.008) * 0.25));
-        
-        this.graphics.fillStyle(color, 0.95);
-        this.graphics.fillCircle(pt.x, pt.y, radius * 0.6);
-      }
+    renderLivingCell(this.graphics, {
+      x: this.player.x,
+      y: this.player.y,
+      radius: this.player.radius,
+      time,
+      scale: sizeScale,
+      opacity: 1.0,
+      glowHex: this.player.glowHex,
+      secondaryHex: STATE.health > 65 ? 0xffd166 : 0x2ef2d6,
+      vy: this.player.vy,
+      flowSpeed: STATE.isPlaying ? STATE.currentSpeed : 1.5,
+      rippleOffset,
+      rippleAlphaAdd,
+      reproPct: STATE.repro / 100,
+      healthPct: STATE.health / 100,
+      membranePoints: this.membranePoints,
+      swimSquash: 1.0 + Math.sin(time * 0.0085) * 0.042,
+      isDistress
     });
 
-    // MEMBRANE-LOCKED UI OVERLAY (Minimalist circumfential health ring, threat arcs, repro core)
+    // Active mutation shield ring indicator
+    if (isImmune || isSpeedy) {
+      const mColor = isImmune ? 0xc084fc : 0x00f5ff;
+      this.overlayGraphics.lineStyle(2.4, mColor, 0.55 + Math.sin(time * 0.012) * 0.25);
+      this.overlayGraphics.strokeCircle(this.player.x, this.player.y, baseRad + 16);
+    }
+
+    // 6. Diegetic micro-filament rings around cell during active gameplay
     if (STATE.isPlaying) {
-      // 1. Health State Ring (Circumferential Color-Lerping)
-      const healthPct = STATE.health / 100;
-      const healthColor = healthPct > 0.65 ? 0x2ecc71 : (healthPct > 0.3 ? 0xf39c12 : 0xe74c3c);
-      const ringOpacity = healthPct < 0.3 ? 0.35 + 0.35 * Math.sin(time * 0.02) : 0.8;
-      
-      this.graphics.lineStyle(4 * sizeScale, healthColor, ringOpacity);
-      this.graphics.beginPath();
-      // Draw a circular arc matching health percentage
-      this.graphics.arc(
+      const healthPct = Math.max(0.03, STATE.health / 100);
+      const hpColor = healthPct > 0.65 ? 0x34f5a8 : healthPct > 0.32 ? 0xffbe42 : 0xff4d6d;
+      const hpAlpha = healthPct < 0.32 ? 0.52 + 0.35 * Math.sin(time * 0.014) : 0.72;
+
+      // Subtle track ring
+      this.overlayGraphics.lineStyle(1.2, 0xffffff, 0.12);
+      this.overlayGraphics.strokeCircle(this.player.x, this.player.y, baseRad + 9);
+
+      // Health arc
+      this.overlayGraphics.lineStyle(2.6, hpColor, hpAlpha);
+      this.overlayGraphics.beginPath();
+      this.overlayGraphics.arc(
         this.player.x,
         this.player.y,
-        baseRad + 5,
+        baseRad + 9,
         -Math.PI / 2,
-        -Math.PI / 2 + (Math.PI * 2 * healthPct),
+        -Math.PI / 2 + Math.PI * 2 * healthPct,
         false
       );
-      this.graphics.strokePath();
-      
-      // 2. Proximity Threat Arcs (point to nearest worst/acid stream segment)
-      if (STATE.paths) {
-        let nearestThreat = null;
-        let minDist = 999999;
-        
-        STATE.paths.forEach(p => {
-          if (p.quality === 'worst') {
-            p.particles.forEach(nut => {
-              if (nut.consumed) return;
-              const pt = this.getBezierPoint(p, nut.t);
-              const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, pt.x, pt.y);
-              if (d < minDist) {
-                minDist = d;
-                nearestThreat = pt;
-              }
-            });
-          }
-        });
-        
-        if (nearestThreat && minDist < 350) {
-          const angleToThreat = Math.atan2(nearestThreat.y - this.player.y, nearestThreat.x - this.player.x);
-          const arcWidth = 0.5; // arc width in radians
-          
-          this.graphics.lineStyle(6 * sizeScale, 0xe74c3c, 0.55 * (1.0 - minDist / 350));
-          this.graphics.beginPath();
-          this.graphics.arc(
-            this.player.x,
-            this.player.y,
-            baseRad + 14,
-            angleToThreat - arcWidth / 2,
-            angleToThreat + arcWidth / 2,
-            false
-          );
-          this.graphics.strokePath();
-        }
-      }
-      
-      // 10. Draw Visual Timer Circle
-      if (STATE.isPlaying && !STATE.isTransitioning) {
+      this.overlayGraphics.strokePath();
+
+      // Fork countdown outer hairline arc
+      if (!STATE.isTransitioning) {
         const timerPct = Math.max(0, STATE.forkTimer / 6.0);
-        this.graphics.beginPath();
-        this.graphics.lineStyle(2.5 * sizeScale, STATE.isThreatWarning ? 0xe74c3c : 0xffffff, STATE.isThreatWarning ? 0.55 : 0.25);
-        
-        const startAngle = -Math.PI / 2;
-        const endAngle = (-Math.PI / 2) + (Math.PI * 2 * timerPct);
-        
-        const arcRadius = baseRad + 14;
-        const arcSteps = 30;
-        this.graphics.moveTo(this.player.x + Math.cos(startAngle) * arcRadius, this.player.y + Math.sin(startAngle) * arcRadius);
-        for (let j = 1; j <= arcSteps; j++) {
-          const currAngle = startAngle + (endAngle - startAngle) * (j / arcSteps);
-          this.graphics.lineTo(this.player.x + Math.cos(currAngle) * arcRadius, this.player.y + Math.sin(currAngle) * arcRadius);
-        }
-        this.graphics.strokePath();
+        this.overlayGraphics.lineStyle(1.4, STATE.isThreatWarning ? 0xff3b5c : 0xe2f6f3, STATE.isThreatWarning ? 0.65 : 0.28);
+        this.overlayGraphics.beginPath();
+        this.overlayGraphics.arc(
+          this.player.x,
+          this.player.y,
+          baseRad + 16,
+          -Math.PI / 2,
+          -Math.PI / 2 + Math.PI * 2 * timerPct,
+          false
+        );
+        this.overlayGraphics.strokePath();
       }
-      
-      // 3. Reproductive core indicator (pulses inside nucleolus)
-      const reproPct = STATE.repro / 100;
-      const reproPulseSpeed = 0.005 + reproPct * 0.045;
-      const reproPulseSize = baseRad * 0.12 * (1.0 + Math.sin(time * reproPulseSpeed) * 0.28 * reproPct);
-      
-      this.graphics.fillStyle(0xe74c3c, 0.5 + 0.5 * Math.sin(time * reproPulseSpeed));
-      this.graphics.fillCircle(this.player.x, this.player.y, reproPulseSize);
-    }
-
-    // 11. Render mid-ground and fore-ground currents (z <= 1.2) on top of the player and paths
-    this.currents.forEach(c => {
-      if (c.z <= 1.2) {
-        c.draw(this.graphics);
-      }
-    });
-
-    // Parallax scroll the NASA background on the HTML game-container
-    const container = document.getElementById('game-container');
-    if (container) {
-      const bgX = 50 - (this.cameras.main.scrollX * 0.05);
-      const bgY = 50 - (this.cameras.main.scrollY * 0.05);
-      container.style.backgroundPosition = `${bgX}% ${bgY}%`;
     }
   }
 }
